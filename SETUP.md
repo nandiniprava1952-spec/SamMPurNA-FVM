@@ -57,6 +57,12 @@ Use **⚙ Filters → ⬆ Upload CSV / XLSX** (State only). Pick the file, then 
 ## Full visit details (Records → View)
 Every column of the uploaded CSV/XLSX is now stored per visit (Visits sheet, column K "Extra") and shown in **Records → View**. After updating `Code.gs` deploy a **new version**. Rows uploaded earlier have no details: upload the CSV again with **Add new rows** and the existing rows are filled in (no duplicates are created).
 
-## Faster uploads (compact details)
-Each visit's full CSV details are now saved compactly: only the values that differ from the file's usual value for a column, with the column names stored once in the **Cols** tab (do not delete it). Rows saved earlier still open as before. **Replace all cloud data** now swaps the finished upload in as the Visits tab instead of copying rows, so it is instant and memory-safe (formatting you added by hand to the Visits tab is not kept). A 45,000-row export is about 65 calls to Apps Script instead of about 340.
-When updating: paste the new `Code.gs` and **Deploy → Manage deployments → Edit → New version** first, then push `index.html` and `sw.js`. A new page with an old Apps Script stops with a message asking you to redeploy.
+## ODK Central auto-sync (optional)
+Pulls new submissions from ODK Central into the Visits tab every 15 minutes. Collectors keep using ODK Collect; the dashboard fills itself.
+1. Central: create a **read-only web user** for the project (Project > Users: role "Data Collector" cannot read data; use a web user with read access to the form, e.g. Project Viewer).
+2. Apps Script > Project Settings > **Script properties** > add: `ODK_URL`, `ODK_PROJECT`, `ODK_FORM`, `ODK_USER`, `ODK_PASS`, and `ODK_SINCE` (date of your last CSV upload, `YYYY-MM-DD`, a day or two earlier is safe).
+3. In the editor pick **odkTest** > Run. Approve the permissions. Open **Execution log**: it must say "Connected" and show a mapped row with a date and district.
+4. Pick **odkSync** > Run once. Check the log (`fetched N, added M`). The first run skips visits already uploaded from CSV.
+5. Pick **odkInstallTrigger** > Run once. It now syncs every 15 minutes.
+6. Deploy > Manage deployments > Edit > New version (so the web app has the new permissions).
+Only NEW submissions are pulled. Edits or deletions made later in Central are not reflected; re-upload a CSV in Admin if you need that. Never put the ODK password in index.html.
