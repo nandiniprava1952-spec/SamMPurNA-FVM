@@ -186,7 +186,7 @@ th,td{padding:8px 8px;font-size:12.5px}
 <div class="c w rcW" style="padding:0"><table id="rcT"></table></div>
 <div style="display:flex;gap:10px;align-items:center;justify-content:center"><button class="btn" id="rcPrev">‹ Prev</button><span class="mut" id="rcPg"></span><button class="btn" id="rcNext">Next ›</button></div></div>
 <div class="v" id="v4">
-  <div class="c"><h2>Cloud data</h2><div id="cloudInfo" class="mut"></div>
+  <div class="c"><h2>Cloud data</h2><div id="cloudInfo" class="mut"></div><div id="odkInfo" class="mut" style="margin-top:6px"></div>
     <div class="row"><button class="btn" id="fsync">Force full re-download</button></div>
     <div class="mut">To add data, use <b>⬆ Upload CSV / XLSX</b> under Filters. New uploads are added and duplicates are skipped.</div></div>
   <div class="c"><h2>Users</h2><div class="w" style="max-height:260px"><table id="ut"></table></div>
@@ -492,7 +492,17 @@ async function push(mode){if(!staged)return;
 $('upRep').onclick=()=>push('replace');$('upX').onclick=()=>{$('upP').hidden=true;staged=null};$('upApp').onclick=()=>push('append');$('fsync').onclick=()=>sync(true);
 function cloudInfo(){if(!isState())return;$('cloudInfo').textContent=meta.total!=null?`Cloud sheet holds ${Number(meta.total).toLocaleString()} visits · last updated ${meta.at?new Date(meta.at).toLocaleString():'—'}`:''}
 let users=[];
-async function openAdmin(){cloudInfo();$('dl').innerHTML=L.dist.map(d=>`<option value="${esc(d)}">`).join('');await loadUsers()}
+async function loadOdk(){const el=$('odkInfo');if(!el||!isState())return;
+ try{const j=await api('odk_status');if(!j.configured){el.textContent='ODK sync: not set up yet (see SETUP.md)';return}
+  const s=j.stats||{},fm=iso=>{const d=new Date(iso),n=new Date();return d.toDateString()===n.toDateString()?d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):d.toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})};
+  if(!s.lastRun){el.textContent='ODK sync: set up, waiting for the first run'+(j.scheduled===false?' (timer not installed: run odkInstallTrigger)':'');return}
+  const n=v=>Number(v||0).toLocaleString();let h='Last ODK sync: <b>'+fm(s.lastRun)+'</b> · '+n(s.today)+' added today · '+n(s.total)+' total from ODK';
+  if(s.lastAddedAt)h+='<br>Last new reports: '+fm(s.lastAddedAt)+' ('+n(s.lastNew)+' reports)';
+  if(s.lastError)h+='<br><span style="color:var(--bad)">Last run failed: '+esc(s.lastError)+'</span>';
+  else if(Date.now()-new Date(s.lastRun)>45*60000)h+='<br><span style="color:var(--bad)">No sync for over 45 minutes: check the timer in Apps Script → Triggers.</span>';
+  el.innerHTML=h}catch(x){el.textContent=/Unknown action/.test(x.message)?'ODK status needs the latest Code.gs (Deploy → New version)':'ODK status unavailable'}}
+setInterval(()=>{if($('v4').classList.contains('on')&&!document.hidden)loadOdk()},60000);
+async function openAdmin(){cloudInfo();loadOdk();$('dl').innerHTML=L.dist.map(d=>`<option value="${esc(d)}">`).join('');await loadUsers()}
 async function loadUsers(){try{const j=await api('users');if(!Array.isArray(j.users))throw new Error('Server sent no user list'+(j.error?': '+j.error:'')+'. Deploy the latest Code.gs as a New version (Deploy → Manage deployments → Edit → New version).');users=j.users;
   const BM={};R.forEach(r=>{const d=String(L.dist[r[1]]).trim().toLowerCase(),b=L.blk[r[9]],dt=L.date[r[0]]||'',o=(BM[d]=BM[d]||{})[b]=(BM[d]||{})[b]||{n:0,l:''};o.n++;if(dt>o.l)o.l=dt});
   $('ut').innerHTML='<tr><th>User</th><th>Name</th><th>Role</th><th>District</th><th>Active</th><th>Last login</th><th></th></tr>'+users.map((u,i)=>{const bm=u.role==='district'?BM[String(u.district).trim().toLowerCase()]:null,bk=bm?Object.keys(bm).sort():[];

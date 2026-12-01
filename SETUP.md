@@ -66,3 +66,5 @@ Pulls new submissions from ODK Central into the Visits tab every 15 minutes. Col
 5. Pick **odkInstallTrigger** > Run once. It now syncs every 15 minutes.
 6. Deploy > Manage deployments > Edit > New version (so the web app has the new permissions).
 Only NEW submissions are pulled. Edits or deletions made later in Central are not reflected; re-upload a CSV in Admin if you need that. Never put the ODK password in index.html.
+
+Admin tab (State) shows the sync status: last run time, reports added today, running total from ODK, and any error. The total counts from the day odkSync first ran with this version.
