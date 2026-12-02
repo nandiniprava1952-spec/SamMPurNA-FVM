@@ -68,3 +68,6 @@ Pulls new submissions from ODK Central into the Visits tab every 15 minutes. Col
 Only NEW submissions are pulled. Edits or deletions made later in Central are not reflected; re-upload a CSV in Admin if you need that. Never put the ODK password in index.html.
 
 Admin tab (State) shows the sync status: last run time, reports added today, running total from ODK, and any error. The total counts from the day odkSync first ran with this version.
+
+## QR code and share link
+The login screen has a **QR code & link** button and the header has a ▦ button. They open a QR code for the app's web address, with Share, Copy link, Download QR and (when the browser allows it) Install here. Open the app from its real GitHub Pages address when you use it, because the QR encodes whatever address the page was opened from.
