@@ -270,7 +270,7 @@ function applyRole(){const u=S.user,st=isState();
   document.querySelectorAll('#tabs button').forEach((b,i)=>b.classList.toggle('active',i===0));
   document.querySelectorAll('.v').forEach(v=>v.classList.toggle('on',v.id==='v1'));$('fbar').hidden=false}
 async function enter(){$('lg').hidden=true;$('app').hidden=false;applyRole();
-  try{const k='data:'+S.user.username,c=await idb.get(k);if(c&&c.R&&(!c.R.length||c.R[0].length>=11)){L=c.L;R=c.R;ver=c.ver;meta=c.meta||{};setup();render();setSrc('Cached · '+new Date(c.syncAt).toLocaleString(),true)}else{setup();render()}}catch(e){setup();render()}
+  try{const k='data:'+S.user.username,c=await idb.get(k);if(c&&c.R&&(!c.R.length||c.R[0].length>=11)){L=c.L;R=c.R;ver=c.schema===2?c.ver:'';meta=c.meta||{};setup();render();setSrc('Cached · '+new Date(c.syncAt).toLocaleString(),true)}else{setup();render()}}catch(e){setup();render()}
   await sync(false);if(S&&S.user.mustChange)openPw(true)}
 function setSrc(t,off){$('src').textContent=t;$('pill').classList.toggle('off',!!off)}
 
@@ -280,7 +280,7 @@ const offTxt=()=>R.length?'Offline · showing saved data':'Offline · no saved d
 function updateNet(){const on=navigator.onLine&&!srvDown,t=on?'Online':'Offline';['netW','netL'].forEach(i=>$(i).classList.toggle('off',!on));$('netT').textContent=$('netLT').textContent=t;$('offHint').hidden=on}
 async function sync(force){if(syncing||!S)return;syncing=true;setSrc('Syncing…');
   try{const j=await api('data',{ver:force?'':ver});
-    if(!j.unchanged){for(const k in DET)delete DET[k];L=j.L;R=j.R;ver=j.ver;meta={at:j.at,total:j.total};await idb.set('data:'+S.user.username,{L,R,ver,meta,syncAt:Date.now()});setup();render()}
+    if(!j.unchanged){for(const k in DET)delete DET[k];L=j.L;R=j.R;ver=j.ver;meta={at:j.at,total:j.total};await idb.set('data:'+S.user.username,{L,R,ver,meta,syncAt:Date.now(),schema:(!R.length||R[0].length>=12)?2:0});setup();render()}
     else{meta={at:j.at,total:j.total};try{const c=await idb.get('data:'+S.user.username);if(c){c.syncAt=Date.now();await idb.set('data:'+S.user.username,c)}}catch(e){}}
     srvDown=false;updateNet();setSrc('Cloud · synced '+new Date().toLocaleTimeString()+' · '+R.length.toLocaleString()+' visits');cloudInfo()}
   catch(e){if(netErr(e)){srvDown=true;updateNet()}if(netErr(e))setSrc(R.length?'Offline · showing saved data':'Offline · no saved data yet',true);else if(S){setSrc('Sync failed',true);toast(e.message)}}
