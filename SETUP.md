@@ -71,3 +71,9 @@ Admin tab (State) shows the sync status: last run time, reports added today, run
 
 ## QR code and share link
 The login screen has a **QR code & link** button and the header has a ▦ button. They open a QR code for the app's web address, with Share, Copy link, Download QR and (when the browser allows it) Install here. Open the app from its real GitHub Pages address when you use it, because the QR encodes whatever address the page was opened from.
+
+## Team members (all names on a team visit)
+Each visit can list up to 4 monitors (name 1 is the lead). The new **Members** column in the Visits sheet holds names 2-4, joined with `|`.
+- After pasting the new `Code.gs` and deploying a **New version**, open Apps Script and run **backfillMembers** once. It fills Members for visits already in the Sheet. If the log says "Stopped", run it again.
+- New CSV/XLSX uploads and the ODK sync fill Members automatically.
+- Records tab: new **Team members** column. Monitors tab: every person on a visit is counted, with an **As lead** column. Unique monitors, the matrix and exports count everyone.

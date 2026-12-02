@@ -227,6 +227,7 @@ const API_URL='https://script.google.com/macros/s/AKfycbyzsE_0MpXqvDLzq8oaZ_mwGx
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const EMPTY=()=>({dist:[],blk:[],vtype:[],level:[],desig:[],team:[],name:[],date:[]});
+function PRS(r){const a=[L.name[r[6]]];if(r[11])String(r[11]).split('|').forEach(x=>{if(x)a.push(x)});return a}
 let S=null,L=EMPTY(),R=[],ver='',meta={},staged=null;
 const isState=()=>S&&S.user.role==='state';
 
@@ -307,7 +308,7 @@ function render(){if(!S)return;
   const f=$('from').value,t=$('to').value,di=$('dist').value,vt=$('vt').value,lv=$('lv').value,ds=$('ds').value,bk=$('bk').value,tm=$('tm').value,st=isState();
   const rows=cur=R.filter(r=>{const d=L.date[r[0]];return(!f||d>=f)&&(!t||d<=t)&&(di===''||r[1]==di)&&(vt===''||r[2]==vt)&&(lv===''||r[3]==lv)&&(ds===''||r[4]==ds)&&(bk===''||r[9]==bk)&&(tm===''||r[5]==tm)});
   const n=rows.length,mons=new Set(),dists=new Set(),days=new Set();let geo=0,team=0;
-  rows.forEach(r=>{mons.add(r[6]);dists.add(r[1]);days.add(r[0]);if(r[7])geo++;if(L.team[r[5]]!=='individual')team++});
+  rows.forEach(r=>{PRS(r).forEach(x=>mons.add(x));dists.add(r[1]);days.add(r[0]);if(r[7])geo++;if(L.team[r[5]]!=='individual')team++});
   $('vw').innerHTML=`Viewing: <b>${st?'State'+(di!==''?' · '+esc(L.dist[di]):''):'District · '+esc(S.user.district)}</b> · ${n.toLocaleString()} of ${R.length.toLocaleString()} visits`;
   $('kpi').innerHTML=[[n.toLocaleString(),'Total visits','all'],[mons.size.toLocaleString(),'Unique monitors','mon'],st?[dists.size,'Districts covered','dist']:[new Set(rows.map(r=>r[9])).size,'Blocks covered','dist'],[days.size,'Active days','all'],[days.size?Math.round(n/days.size):0,'Avg visits / day','all'],[n?Math.round(100*team/n)+'%':'-','Team visits','team'],[n?Math.round(100*geo/n)+'%':'-','Geo-tagged','geo']].map(k=>`<div class="c kc" data-k="${k[2]}"><b>${k[0]}</b><span>${k[1]}</span></div>`).join('');
   const by={};rows.forEach(r=>by[r[0]]=(by[r[0]]||0)+1);const ks=Object.keys(by).sort((a,b)=>L.date[a].localeCompare(L.date[b]));
@@ -320,7 +321,7 @@ function render(){if(!S)return;
   rows.forEach(r=>{if(r[7]){g.beginPath();g.arc(ox+(r[8]/100-x0)*sc,h-(r[7]/100-y0)*sc,2.2,0,6.3);g.fill()}});
   /* matrix: State = district → block drill-down; District = flat block list */
   const M={};rows.forEach(r=>{const d=M[r[1]]||(M[r[1]]={v:0,m:new Set(),b:{}});const k=r[9],B=d.b[k]||(d.b[k]={v:0,m:new Set(),bl:0,dl:0,tm:0,g:0});
-   [d,B].forEach(o=>{o.v++;o.m.add(r[6])});const lvn=L.level[r[3]];if(lvn==='block')B.bl++;if(lvn==='district')B.dl++;if(L.team[r[5]]!=='individual')B.tm++;if(r[7])B.g++});
+   [d,B].forEach(o=>{o.v++;PRS(r).forEach(x=>o.m.add(x))});const lvn=L.level[r[3]];if(lvn==='block')B.bl++;if(lvn==='district')B.dl++;if(L.team[r[5]]!=='individual')B.tm++;if(r[7])B.g++});
   const S_=(o,f)=>Object.values(o.b).reduce((s,b)=>s+b[f],0);const z=v=>`<td class="n ${v?'':'z'}">${v}</td>`;
   $('mxT').textContent=st?'Field Visit Matrix — District / Block':'Field Visit Matrix — '+S.user.district+' blocks';
   $('mxP').textContent=st?'Tap a district to expand its blocks. Totals follow the filters above.':'Totals follow the filters above.';
@@ -333,16 +334,16 @@ function render(){if(!S)return;
    Object.keys(d.b).sort((x,y)=>d.b[y].v-d.b[x].v).forEach(k=>{const B=d.b[k];h2+=`<tr class="b${st?(open_.has(di_)?' show':''):' flat'}" data-p="${di_}"><td>${esc(L.blk[k])}</td>${z(B.v)}${z(B.m.size)}${z(B.bl)}${z(B.dl)}${z(B.tm)}${z(Math.round(100*B.g/B.v))}</tr>`;mxA.push([dn,L.blk[k],B.v,B.m.size,B.bl,B.dl,B.tm,Math.round(100*B.g/B.v)])})});
   h2+=`<tr class="t"><td>Total</td><td class="n">${tot[0]}</td><td class="n">${mons.size}</td><td class="n">${tot[1]}</td><td class="n">${tot[2]}</td><td class="n">${tot[3]}</td><td class="n">${tot[0]?Math.round(100*tot[4]/tot[0]):0}</td></tr>`;$('mx').innerHTML=h2;
   $('mx').querySelectorAll('.d').forEach(e=>e.onclick=()=>{const k=e.dataset.d;open_.has(k)?open_.delete(k):open_.add(k);e.classList.toggle('open');$('mx').querySelectorAll(`[data-p="${k}"]`).forEach(b=>b.classList.toggle('show'))});
-  renderSummary(rows);renderRecords(rows);const mAll=topN(cnt(rows,6,L.name.length),L.name,1e6);const mLast={},mPl={};rows.forEach(r=>{const d=L.date[r[0]]||'';if(d>(mLast[r[6]]||'')){mLast[r[6]]=d;mPl[r[6]]=[L.dist[r[1]],L.blk[r[9]]]}});const ago=d=>{if(!d)return'—';const k=Math.floor((Date.now()-new Date(d+'T00:00:00').getTime())/864e5);return k<=0?'today':k===1?'1 day ago':k+' days ago'};
-  const mName=m=>L.name.indexOf(m[0]);mtA=[['Rank','Monitor','District','Block','Visits','Last active','Last active (ago)']].concat(mAll.map((m,i)=>{const k=mName(m),d=mLast[k]||'',pl=mPl[k]||['',''];return[i+1,m[0],pl[0],pl[1],m[1],d,ago(d)]}));
-  $('mt').innerHTML='<tr><th>#</th><th>Monitor</th><th>District</th><th>Block</th><th>Visits</th><th>Last active</th><th></th></tr>'+mAll.slice(0,200).map((m,i)=>{const k=mName(m),d=mLast[k]||'',pl=mPl[k]||['',''];return`<tr><td>${i+1}</td><td>${esc(m[0])}</td><td>${esc(pl[0])}</td><td>${esc(pl[1])}</td><td>${m[1].toLocaleString()}</td><td>${esc(d||'—')}</td><td class="mut">${ago(d)}</td></tr>`}).join('')}
+  renderSummary(rows);renderRecords(rows);const mC={},mLead={},mLast={},mPl={};rows.forEach(r=>{const d=L.date[r[0]]||'';PRS(r).forEach((p,i)=>{mC[p]=(mC[p]||0)+1;if(!i)mLead[p]=(mLead[p]||0)+1;if(d>(mLast[p]||'')){mLast[p]=d;mPl[p]=[L.dist[r[1]],L.blk[r[9]]]}})});const mAll=Object.keys(mC).map(p=>[p,mC[p]]).sort((a,b)=>b[1]-a[1]);const ago=d=>{if(!d)return'—';const k=Math.floor((Date.now()-new Date(d+'T00:00:00').getTime())/864e5);return k<=0?'today':k===1?'1 day ago':k+' days ago'};
+  const mName=m=>m[0];mtA=[['Rank','Monitor','District','Block','Visits','As lead','Last active','Last active (ago)']].concat(mAll.map((m,i)=>{const k=mName(m),d=mLast[k]||'',pl=mPl[k]||['',''];return[i+1,m[0],pl[0],pl[1],m[1],mLead[m[0]]||0,d,ago(d)]}));
+  $('mt').innerHTML='<tr><th>#</th><th>Monitor</th><th>District</th><th>Block</th><th>Visits</th><th>As lead</th><th>Last active</th><th></th></tr>'+mAll.slice(0,200).map((m,i)=>{const k=mName(m),d=mLast[k]||'',pl=mPl[k]||['',''];return`<tr><td>${i+1}</td><td>${esc(m[0])}</td><td>${esc(pl[0])}</td><td>${esc(pl[1])}</td><td>${m[1].toLocaleString()}</td><td>${(mLead[m[0]]||0).toLocaleString()}</td><td>${esc(d||'—')}</td><td class="mut">${ago(d)}</td></tr>`}).join('')}
 
 function renderSummary(rows){const n=rows.length,E=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
  if(!n){$('smP').textContent='';$('smK').innerHTML='';$('smH').innerHTML='<li>No visits match the current filters.</li>';$('smT').innerHTML='';$('smL').innerHTML='';return}
  const dts=rows.map(r=>L.date[r[0]]).sort(),first=dts[0],last=dts[n-1],day=864e5,ago=k=>new Date(new Date(last+'T00:00:00Z')-k*day).toISOString().slice(0,10);
  const c7=dts.filter(d=>d>ago(7)).length,p7=dts.filter(d=>d>ago(14)&&d<=ago(7)).length,pc=(a,b)=>b?Math.round(100*a/b):0;
  const mons=new Set(),dists=new Set(),blks=new Set(),dc={},dl={};let team=0,geo=0;rows.forEach(r=>dists.add(r[1]));const one=dists.size===1,K=one?9:1,NM=one?L.blk:L.dist,U=one?'block':'district',UC=one?'Block':'District';
- rows.forEach(r=>{mons.add(r[6]);dists.add(r[1]);blks.add(r[9]);const d=L.date[r[0]];dc[d]=(dc[d]||0)+1;if(!dl[r[K]]||d>dl[r[K]])dl[r[K]]=d;if(L.team[r[5]]!=='individual')team++;if(r[7])geo++});
+ rows.forEach(r=>{PRS(r).forEach(x=>mons.add(x));dists.add(r[1]);blks.add(r[9]);const d=L.date[r[0]];dc[d]=(dc[d]||0)+1;if(!dl[r[K]]||d>dl[r[K]])dl[r[K]]=d;if(L.team[r[5]]!=='individual')team++;if(r[7])geo++});
  const busy=Object.entries(dc).sort((a,b)=>b[1]-a[1])[0],days=Object.keys(dc).length,tv=topN(cnt(rows,2,L.vtype.length),L.vtype,1)[0],tl=topN(cnt(rows,3,L.level.length),L.level,1)[0],td=topN(cnt(rows,K,NM.length),NM,5);
  $('smTH').textContent='Top 5 '+U+'s by visits';$('smLH').textContent='Needs attention: '+U+'s with the longest gap since last visit';$('smP').textContent='Based on the current filters · data from '+first+' to '+last;
  $('smK').innerHTML=[[n.toLocaleString(),'Total visits','all'],[mons.size.toLocaleString(),'Monitors','mon'],[dists.size,'Districts','dist'],[blks.size,'Blocks covered','dist'],[days,'Active days','all'],[c7.toLocaleString(),'Last 7 days','l7']].map(k=>`<div class="c kc" data-k="${k[2]}"><b>${k[0]}</b><span>${k[1]}</span></div>`).join('');
@@ -376,13 +377,13 @@ window.addEventListener('online',()=>{if(GEO.q.length&&!GEO.busy)GEO.run()});
 let kf=null,rcPage=0;const PS=50;
 function renderRecords(rows){if(!$('v6').classList.contains('on'))return;
  let a=kf?rows.filter(kf.fn):rows;const q=$('rcQ').value.trim().toLowerCase();
- if(q)a=a.filter(r=>(L.name[r[6]]+' '+L.dist[r[1]]+' '+L.blk[r[9]]+' '+L.vtype[r[2]]+' '+L.desig[r[4]]+' '+L.level[r[3]]+' '+GEO.name(r)).toLowerCase().includes(q));
+ if(q)a=a.filter(r=>(L.name[r[6]]+' '+L.dist[r[1]]+' '+L.blk[r[9]]+' '+L.vtype[r[2]]+' '+L.desig[r[4]]+' '+L.level[r[3]]+' '+GEO.name(r)+' '+(r[11]||'')).toLowerCase().includes(q));
  a=a.slice().sort((x,y)=>L.date[x[0]]<L.date[y[0]]?1:L.date[x[0]]>L.date[y[0]]?-1:0);
  rcA=a;const pages=Math.max(1,Math.ceil(a.length/PS));rcPage=Math.min(rcPage,pages-1);
  $('rcChip').hidden=$('rcClr').hidden=!kf;if(kf)$('rcChip').textContent='Showing: '+kf.label;
  $('rcP').textContent=a.length.toLocaleString()+' record'+(a.length===1?'':'s')+' · newest first · follows the filters above';
  $('rcPg').textContent='Page '+(rcPage+1)+' of '+pages;$('rcPrev').disabled=rcPage<=0;$('rcNext').disabled=rcPage>=pages-1;
- $('rcT').innerHTML='<tr class="hd"><th>Date</th><th>District</th><th>Block</th><th>Visit type</th><th>Level</th><th>Designation</th><th>Team</th><th>Monitor</th><th>Location</th><th></th></tr>'+(a.length?a.slice(rcPage*PS,rcPage*PS+PS).map((r,i)=>`<tr data-ri="${rcPage*PS+i}"><td data-label="Date">${esc(L.date[r[0]])}</td><td data-label="District">${esc(L.dist[r[1]])}</td><td data-label="Block">${esc(L.blk[r[9]])}</td><td data-label="Visit type">${esc(L.vtype[r[2]])}</td><td data-label="Level">${esc(L.level[r[3]])}</td><td data-label="Designation">${esc(L.desig[r[4]])}</td><td data-label="Team">${esc(L.team[r[5]])}</td><td data-label="Monitor">${esc(L.name[r[6]])}</td><td data-label="Location">${r[7]?`<span data-geo="${GEO.key(r)}"><span class="${GEO.name(r)?'':'mut'}">${esc(GEO.name(r)||'Locating…')}</span><br><small class="mut">${(r[7]/100).toFixed(2)}, ${(r[8]/100).toFixed(2)}</small></span>`:'—'}</td><td data-label="Details"><button class="btn rv">View</button></td></tr>`).join(''):'<tr><td colspan="10" class="mut">No records match.</td></tr>');GEO.want(a.slice(rcPage*PS,rcPage*PS+PS))}
+ $('rcT').innerHTML='<tr class="hd"><th>Date</th><th>District</th><th>Block</th><th>Visit type</th><th>Level</th><th>Designation</th><th>Team</th><th>Monitor</th><th>Team members</th><th>Location</th><th></th></tr>'+(a.length?a.slice(rcPage*PS,rcPage*PS+PS).map((r,i)=>`<tr data-ri="${rcPage*PS+i}"><td data-label="Date">${esc(L.date[r[0]])}</td><td data-label="District">${esc(L.dist[r[1]])}</td><td data-label="Block">${esc(L.blk[r[9]])}</td><td data-label="Visit type">${esc(L.vtype[r[2]])}</td><td data-label="Level">${esc(L.level[r[3]])}</td><td data-label="Designation">${esc(L.desig[r[4]])}</td><td data-label="Team">${esc(L.team[r[5]])}</td><td data-label="Monitor">${esc(L.name[r[6]])}</td><td data-label="Team members">${r[11]?esc(String(r[11]).split('|').join(', ')):'<span class="mut">—</span>'}</td><td data-label="Location">${r[7]?`<span data-geo="${GEO.key(r)}"><span class="${GEO.name(r)?'':'mut'}">${esc(GEO.name(r)||'Locating…')}</span><br><small class="mut">${(r[7]/100).toFixed(2)}, ${(r[8]/100).toFixed(2)}</small></span>`:'—'}</td><td data-label="Details"><button class="btn rv">View</button></td></tr>`).join(''):'<tr><td colspan="11" class="mut">No records match.</td></tr>');GEO.want(a.slice(rcPage*PS,rcPage*PS+PS))}
 function showRec(r){const E=esc,nm=L.name[r[6]],pl=GEO.name(r),dt=L.date[r[0]],wd=dt&&dt!=='na'?new Date(dt+'T00:00:00').toLocaleDateString(undefined,{weekday:'long'}):'';
  const mine=R.filter(x=>x[6]===r[6]).sort((x,y)=>L.date[x[0]]<L.date[y[0]]?1:-1),last5=mine.slice(0,6).filter(x=>x!==r).slice(0,5);
  const ll=r[7]?`${(r[7]/100).toFixed(2)}, ${(r[8]/100).toFixed(2)}`:'';
@@ -460,7 +461,7 @@ $('rs').onclick=()=>{['dist','vt','lv','ds','tm'].forEach(i=>$(i).value='');fill
 /* ═════ export (works on GitHub Pages / installed PWA) ═════ */
 const cell=v=>{v=v==null?'':String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
 const toCSV=a=>'\ufeff'+a.map(r=>r.map(cell).join(',')).join('\r\n');
-const visitsA=()=>{const a=[['Date','District','Block','Visit type','Level','Designation','Team','Monitor','Place','Latitude','Longitude']];cur.forEach(r=>a.push([L.date[r[0]],L.dist[r[1]],L.blk[r[9]],L.vtype[r[2]],L.level[r[3]],L.desig[r[4]],L.team[r[5]],L.name[r[6]],GEO.name(r),r[7]?r[7]/100:'',r[8]?r[8]/100:'']));return a};
+const visitsA=()=>{const a=[['Date','District','Block','Visit type','Level','Designation','Team','Monitor','Other members','Place','Latitude','Longitude']];cur.forEach(r=>a.push([L.date[r[0]],L.dist[r[1]],L.blk[r[9]],L.vtype[r[2]],L.level[r[3]],L.desig[r[4]],L.team[r[5]],L.name[r[6]],String(r[11]||'').split('|').join(', '),GEO.name(r),r[7]?r[7]/100:'',r[8]?r[8]/100:'']));return a};
 const SETS={visits:['Visits',visitsA],matrix:['Matrix',()=>mxA],monitors:['Monitors',()=>mtA]};
 function saveBlob(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 function dl(fmt){const k=$('dset').value,a=SETS[k][1](),tag=isState()?'state':S.user.district.toLowerCase().replace(/\W+/g,'_'),sl=s=>String(s).trim().replace(/[^\w]+/g,'_').replace(/^_+|_+$/g,''),sel=id=>{const e=$(id);return e&&e.value!==''?sl(e.selectedOptions[0].text):''},rng=($('from').value!==F0||$('to').value!==F1)?$('from').value+'_to_'+$('to').value:'',name=['field_visits',k,sel('dist')||tag,sel('bk'),sel('vt'),sel('lv'),sel('ds'),sel('tm'),rng,new Date().toISOString().slice(0,10)].filter(Boolean).join('_')+'.'+fmt;
@@ -470,7 +471,7 @@ function dl(fmt){const k=$('dset').value,a=SETS[k][1](),tag=isState()?'state':S.
 $('dcsv').onclick=()=>dl('csv');$('dxl').onclick=()=>dl('xlsx');
 
 /* ═════ ADMIN (State only): upload → cloud, users ═════ */
-const AL={date:['visit_detail-cdate','Date'],d1:['monitor-district1'],d2:['visit_detail-district2','District'],blk:['visit_detail-block2','Block'],b1:['monitor-block1'],vtype:['visit_detail-visit_type','Visit type'],level:['monitor-level','Level'],desig:['monitor-designation1','Designation'],team:['visit-visit_team','Team'],name:['monitor-name1','Monitor'],lat:['visit_detail-geo_location-Latitude','Latitude'],lon:['visit_detail-geo_location-Longitude','Longitude']};
+const AL={date:['visit_detail-cdate','Date'],d1:['monitor-district1'],d2:['visit_detail-district2','District'],blk:['visit_detail-block2','Block'],b1:['monitor-block1'],vtype:['visit_detail-visit_type','Visit type'],level:['monitor-level','Level'],desig:['monitor-designation1','Designation'],team:['visit-visit_team','Team'],name:['monitor-name1','Monitor'],n2:['monitor-name2'],n3:['monitor-name3'],n4:['monitor-name4'],lat:['visit_detail-geo_location-Latitude','Latitude'],lon:['visit_detail-geo_location-Longitude','Longitude']};
 const KEEP=[].concat(...Object.values(AL)),KS=new Set(KEEP),prune=x=>{const o={},e={};for(const k in x){let v=x[k];if(v===undefined||v===null||v==='')continue;if(v instanceof Date)v=new Date(v.getTime()-v.getTimezoneOffset()*6e4).toISOString().replace('T',' ').slice(0,19);if(typeof v==='string'&&v.length>500)v=v.slice(0,500);e[k]=v;if(KS.has(k))o[k]=x[k]}
   let j=JSON.stringify(e);if(j.length>45000){for(const k in e)if(typeof e[k]==='string')e[k]=e[k].slice(0,100);j=JSON.stringify(e).slice(0,45000)}o.__x=j;return o};
 const pick=(r,ks)=>{for(const k of ks){const v=r[k];if(v!==undefined&&v!==null&&v!=='')return v}return ''};
@@ -478,7 +479,8 @@ function parseRecs(recs){const T=[];let skip=0;
   for(const r of recs){let d=pick(r,AL.date);d=d instanceof Date?new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10):String(d).slice(0,10);
    if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){skip++;continue}
    const s=k=>String(pick(r,AL[k])).trim(),la=parseFloat(pick(r,AL.lat)),lo=parseFloat(pick(r,AL.lon)),ok=la>=17.5&&la<=22.7&&lo>=81&&lo<=87.7;
-   T.push([d,s('d2')||s('d1')||'Unknown',s('blk')||s('b1')||'Unspecified',s('vtype')||'na',s('level')||'na',s('desig').replace(/_/g,' ')||'other',s('team')||'na',(s('name')||'Unknown').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()),ok?Math.round(la*100):0,ok?Math.round(lo*100):0,r.__x||''])}
+   const ti=x=>x.trim().toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()),ld=ti(s('name')||'Unknown'),mem=[...new Set(['n2','n3','n4'].map(k=>ti(s(k))).filter(x=>x&&x!==ld))].join('|');
+   T.push([d,s('d2')||s('d1')||'Unknown',s('blk')||s('b1')||'Unspecified',s('vtype')||'na',s('level')||'na',s('desig').replace(/_/g,' ')||'other',s('team')||'na',(s('name')||'Unknown').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()),ok?Math.round(la*100):0,ok?Math.round(lo*100):0,r.__x||'',mem])}
   return{T,skip}}
 $('up').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f||!isState())return;staged=null;$('upRep').disabled=$('upApp').disabled=true;$('upP').hidden=false;$('prog').textContent='';$('barI').style.width='0';$('upInfo').textContent='Reading '+f.name+' …';
   const done=recs=>{setTimeout(()=>{const p=parseRecs(recs);if(!p.T.length){$('upInfo').textContent='No usable rows (need a visit date column in YYYY-MM-DD).';return}
