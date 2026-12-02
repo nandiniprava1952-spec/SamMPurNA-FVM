@@ -77,3 +77,11 @@ Each visit can list up to 4 monitors (name 1 is the lead). The new **Members** c
 - After pasting the new `Code.gs` and deploying a **New version**, open Apps Script and run **backfillMembers** once. It fills Members for visits already in the Sheet. If the log says "Stopped", run it again.
 - New CSV/XLSX uploads and the ODK sync fill Members automatically.
 - Records tab: new **Team members** column. Monitors tab: every person on a visit is counted, with an **As lead** column. Unique monitors, the matrix and exports count everyone.
+
+## Team members column (Records)
+The names of monitors 2-4 are stored per visit in column L (**Members**). Rows saved before that column existed show "—". Now:
+- Records fills the names itself for the team visits on screen (one lookup per page, from each visit's full details), so no manual step is needed to see them.
+- **Add new rows** (re-uploading the CSV) also fills Members for rows already in the Sheet.
+- To fill every row at once, run `backfillMembers()` once from the Apps Script editor (run again if it says "Stopped").
+- If a row's details disappeared after an earlier **Add new rows**, run `repairMisplacedExtra()` once, then `backfillMembers()`. An older version wrote the details JSON into column L instead of column K (Extra); the repair moves it back.
+After updating `Code.gs`: Deploy → Manage deployments → Edit → New version, then push `index.html` and `sw.js`.
