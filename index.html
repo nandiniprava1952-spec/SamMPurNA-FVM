@@ -59,9 +59,9 @@ label.up{display:inline-flex;align-items:center;cursor:pointer;border:1px solid 
 #qrM{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(15,4,40,.75);padding:16px}#qrM.on{display:flex}
 #qrM .qp{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:18px;max-width:340px;width:100%;text-align:center;max-height:100%;overflow:auto}
 #qrM canvas{display:block;margin:0 auto;border-radius:10px;width:260px;max-width:100%;height:auto}#qrM .qa{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}#qrM .qu{word-break:break-all;font-size:11px;margin-top:8px}
-#qrB2{background:#16a34a;color:#fff;border-color:#16a34a}#qrB2:hover{background:#15803d;border-color:#15803d;color:#fff}
+#qrB2{background:none;color:#22c55e;border-color:#22c55e}#qrB2:hover{background:#16a34a;border-color:#16a34a;color:#fff}#qrB1 .ico,#qrB1 small{color:#22c55e}#qrB1{border-color:#22c55e}#qrB1:hover{background:#14532d}
 .ibadge{display:inline-flex;align-items:center;gap:12px;text-align:left;cursor:pointer;font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--accent);border-radius:12px;padding:8px 16px;min-height:46px}
-.ibadge:hover{background:#4a2398}.ibadge .ico{font-size:20px;color:var(--accent)}.ibadge small{display:block;font-size:10px;letter-spacing:.08em;color:var(--accent)}.ibadge b{font-size:13px;font-weight:600}
+.ibadge:hover{background:#4a2398}.ibadge .ico{font-size:20px;color:var(--accent);display:inline-flex}.qri{width:1.15em;height:1.15em;display:inline-block;vertical-align:-.2em}.ibadge .qri{width:24px;height:24px;vertical-align:0}.ibadge small{display:block;font-size:10px;letter-spacing:.08em;color:var(--accent)}.ibadge b{font-size:13px;font-weight:600}
 .ihelp{font-size:12px;max-width:320px;line-height:1.5}
 .card{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:24px}
 .card h1{font-size:18px;margin:0 0 4px}.card h1 span{color:var(--accent)}.card form{display:grid;gap:12px;margin-top:16px}
@@ -141,7 +141,7 @@ th,td{padding:8px 8px;font-size:12.5px}
     <div class="chips"><span>📊 Live dashboards</span><span>📍 Geo-tagged visits</span><span>📴 Works offline</span></div>
     <span class="net" id="netL"><i></i><b id="netLT">Online</b></span>
     <div><button type="button" class="ibadge" id="inst2"><span class="ico">⬇</span><span><small>INSTALL APP</small><b>Add to your home screen</b></span></button></div>
-    <div><button type="button" class="ibadge" id="qrB1"><span class="ico">▦</span><span><small>SHARE</small><b>QR code &amp; link</b></span></button></div>
+    <div><button type="button" class="ibadge" id="qrB1"><span class="ico"><svg class="qri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7.5 7.5L12 3l4.5 4.5M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></span><span><small>SHARE</small><b>QR code &amp; link</b></span></button></div>
     <div class="mut ihelp" id="instHelp" hidden></div>
   </div>
   <div class="card">
@@ -161,7 +161,7 @@ th,td{padding:8px 8px;font-size:12.5px}
 <div id="app" hidden>
 <header><h1>SamMPurna <span>Field Visit Monitoring</span> — Odisha NHM</h1>
   <span class="net" id="netW"><i></i><b id="netT">Online</b></span><span class="pill" id="pill"><i></i><span id="src">—</span></span><span id="who"></span>
-  <button class="hb" id="qrB2" title="QR code / share link" aria-label="QR code and share link">▦</button><button class="hb" id="inst" hidden>⬇ Install</button><button class="hb" id="syn">⟳ Sync</button><button class="hb" id="out" title="Sign out" aria-label="Sign out"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
+  <button class="hb" id="qrB2" title="QR code / share link" aria-label="QR code and share link"><svg class="qri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7.5 7.5L12 3l4.5 4.5M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button><button class="hb" id="inst" hidden>⬇ Install</button><button class="hb" id="syn">⟳ Sync</button><button class="hb" id="out" title="Sign out" aria-label="Sign out"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
   <div class="switcher" id="tabs"><button class="active" data-v="v1">Overview</button><button data-v="v2" id="tMx">District / Block Matrix</button><button data-v="v3">Monitors</button><button data-v="v4" id="tAdmin" hidden>Admin</button><button data-v="v6" id="tRec">Records</button><button data-v="v5" id="tSum">Summary</button></div></header>
 <div class="f" id="fbar"><span id="vw" style="align-self:center;width:100%"></span><button type="button" id="ftog">⚙ Filters ▾</button>
 <label>Visit date from<input type="date" id="from"></label><label>Visit date to<input type="date" id="to"></label>
