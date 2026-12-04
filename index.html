@@ -167,7 +167,7 @@ th,td{padding:8px 8px;font-size:12.5px}
 <label>Visit date from<input type="date" id="from"></label><label>Visit date to<input type="date" id="to"></label>
 <label id="distWrap">District<select id="dist"></select></label><label>Block<select id="bk"></select></label><label>Visit type<select id="vt"></select></label>
 <label>Level<select id="lv"></select></label><label>Designation<select id="ds"></select></label><label>Team<select id="tm"></select></label><button id="rs">Reset</button>
-<label class="up" id="upW" hidden>⬆ Upload CSV / XLSX<input type="file" id="up" accept=".csv,.xlsx,.xls" hidden></label><label>Export<select id="dset"><option value="visits">Filtered visits</option><option value="matrix">Block matrix</option><option value="monitors">Monitors</option></select></label><button id="dcsv">⬇ CSV</button><button id="dxl">⬇ XLSX</button><button id="dRep" title="District-wise report: every block marked visited / not visited, with number of visits (XLSX)">⬇ District report</button></div>
+<label class="up" id="upW" hidden>⬆ Upload CSV / XLSX<input type="file" id="up" accept=".csv,.xlsx,.xls" hidden></label><label>Export<select id="dset"><option value="visits">Filtered visits</option><option value="matrix">Block matrix</option><option value="monitors">Monitors</option></select></label><button id="dcsv">⬇ CSV</button><button id="dxl">⬇ XLSX</button><button id="dRep" title="District-wise report: visited / not visited block names, visits, and expected visits (10 per designation) (XLSX)">⬇ District report</button></div>
 
 <div class="c" id="upP" hidden style="margin:10px 16px 0"><h2 style="margin-top:0">Upload visits</h2><span id="upInfo" class="mut"></span>
   <div class="row"><button class="btn p" id="upApp" disabled>Add new rows (skip duplicates)</button><button class="btn" id="upRep" disabled>Replace all cloud data</button><button class="btn" id="upX">Close</button></div>
@@ -485,15 +485,20 @@ function distReport(){
  R.forEach(r=>{const b=r[9];if(none(b))return;(allB[r[1]]||(allB[r[1]]=new Set())).add(b);const k=r[1]+'|'+b,d=L.date[r[0]];if(!last[k]||d>last[k])last[k]=d});
  cur.forEach(r=>{const b=r[9];if(none(b))return;const k=r[1]+'|'+b;vis[k]=(vis[k]||0)+1});
  const ds=Object.keys(allB).filter(d=>di===''||d==di).sort((a,b)=>L.dist[a].localeCompare(L.dist[b]));
- const sum=[['District','Blocks in district','Blocks visited','Blocks not visited','% blocks covered','Total visits']],det=[['District','Block','Visits','Status','Last visit (any time)']],nv=[['District','Block','Last visit (any time)']];
- let tb=0,tv=0,tn=0;
- ds.forEach(d=>{const bl=[...allB[d]].sort((a,b)=>L.blk[a].localeCompare(L.blk[b]));let v=0,tot=0;
-  bl.forEach(b=>{const n=vis[d+'|'+b]||0,l=last[d+'|'+b]||'';tot+=n;if(n)v++;else nv.push([L.dist[d],L.blk[b],l]);det.push([L.dist[d],L.blk[b],n,n?'Visited':'Not visited',l])});
-  sum.push([L.dist[d],bl.length,v,bl.length-v,bl.length?Math.round(1000*v/bl.length)/10:0,tot]);tb+=bl.length;tv+=v;tn+=tot});
- sum.push(['TOTAL',tb,tv,tb-tv,tb?Math.round(1000*tv/tb)/10:0,tn]);
- const note=[['Notes'],['Counts follow the filters currently selected in the app (dates, visit type, level, designation, team).'],['"Blocks in district" are all blocks that appear in any visit in the data for that district, so a block that has never had a visit recorded cannot be listed.'],['Visits with no block recorded are left out.']];
+ const EXP=10,dsel=$('ds').value,dAll=L.desig.map((n,i)=>i).filter(i=>!/^(other|na)$/i.test(String(L.desig[i]).trim())),dl=dsel!==''?[+dsel]:dAll,expD=dl.length*EXP;
+ const dv={},dd={};cur.forEach(r=>{dd[r[1]]=(dd[r[1]]||0)+1;const k=r[1]+'|'+r[4];dv[k]=(dv[k]||0)+1});
+ const sum=[['District','Blocks in district','Blocks visited','Blocks not visited','% blocks covered','Total visits (blocks recorded)','Blocks visited (names)','Blocks not visited (names)','Designations','Expected visits ('+EXP+' per designation)','Actual visits (all)','% of expected']],det=[['District','Block','Visits','Status','Last visit (any time)']],nv=[['District','Block','Last visit (any time)']],dsh=[['District','Designation','Expected visits','Actual visits','Shortfall','% of expected']];
+ let tb=0,tv=0,tn=0,te=0,ta=0;
+ ds.forEach(d=>{const bl=[...allB[d]].sort((a,b)=>L.blk[a].localeCompare(L.blk[b]));let v=0,tot=0;const vn=[],nn=[];
+  bl.forEach(b=>{const n=vis[d+'|'+b]||0,l=last[d+'|'+b]||'';tot+=n;if(n){v++;vn.push(L.blk[b])}else{nn.push(L.blk[b]);nv.push([L.dist[d],L.blk[b],l])}det.push([L.dist[d],L.blk[b],n,n?'Visited':'Not visited',l])});
+  const act=dd[d]||0;
+  sum.push([L.dist[d],bl.length,v,bl.length-v,bl.length?Math.round(1000*v/bl.length)/10:0,tot,vn.join(', '),nn.join(', '),dl.map(i=>L.desig[i]).join(', '),expD,act,expD?Math.round(1000*act/expD)/10:0]);
+  dl.forEach(i=>{const a=dv[d+'|'+i]||0;dsh.push([L.dist[d],L.desig[i],EXP,a,Math.max(0,EXP-a),Math.round(1000*a/EXP)/10])});
+  tb+=bl.length;tv+=v;tn+=tot;te+=expD;ta+=act});
+ sum.push(['TOTAL',tb,tv,tb-tv,tb?Math.round(1000*tv/tb)/10:0,tn,'','','',te,ta,te?Math.round(1000*ta/te)/10:0]);
+ const note=[['Notes'],['Counts follow the filters currently selected in the app (dates, visit type, level, designation, team).'],['"Blocks in district" are all blocks that appear in any visit in the data for that district, so a block that has never had a visit recorded cannot be listed.'],['Visits with no block recorded are left out of the block counts (they are still counted in "Actual visits (all)").'],['Expected visits = '+EXP+' per designation per district. Designations counted: '+(dl.length?dl.map(i=>L.desig[i]).join(', '):'none')+' (the blank "other" group is not counted as a designation). If a Designation filter is selected, only that designation is used.'],['"Designation-wise" sheet: expected vs actual visits for each district and designation, with the shortfall. Actual visits follow the filters currently selected.']];
  const wb=XLSX.utils.book_new(),add=(n,a,w)=>{const ws=XLSX.utils.aoa_to_sheet(a);ws['!cols']=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)};
- add('District summary',sum,[24,18,15,18,16,13]);add('Block detail',det,[24,26,10,14,20]);add('Not visited',nv,[24,26,20]);add('Notes',note,[110]);
+ add('District summary',sum,[24,18,15,18,16,18,60,60,40,22,16,13]);add('Designation-wise',dsh,[24,34,16,14,12,14]);add('Block detail',det,[24,26,10,14,20]);add('Not visited',nv,[24,26,20]);add('Notes',note,[110]);
  const tag=isState()?'state':S.user.district.toLowerCase().replace(/\W+/g,'_'),sl=s=>String(s).trim().replace(/[^\w]+/g,'_').replace(/^_+|_+$/g,''),sel=id=>{const e=$(id);return e&&e.value!==''?sl(e.selectedOptions[0].text):''},rng=($('from').value!==F0||$('to').value!==F1)?$('from').value+'_to_'+$('to').value:'';
  const name=['district_block_report',sel('dist')||tag,sel('vt'),sel('lv'),sel('ds'),sel('tm'),rng,new Date().toISOString().slice(0,10)].filter(Boolean).join('_')+'.xlsx';
  saveBlob(name,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))}
