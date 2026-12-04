@@ -437,9 +437,7 @@ $('rcFind').onclick=async()=>{const rows=rcA.filter(r=>r[10]!=null),b=$('rcFind'
   if(!out.length)return alert('No observations or findings found in these visits.');
   const ord=Object.keys(OBSL);keys.sort((a,c)=>{const i=ord.indexOf(a),j=ord.indexOf(c);return(i<0?99:i)-(j<0?99:j)});
   const aoa=[['Date','District','Block','Visit type','Level','Designation','Team','Monitor','Facility / VSC name'].concat(keys.map(k=>OBSL[k]||pretty(k)))].concat(out.map(([r,x,o])=>[L.date[r[0]],L.dist[r[1]],L.blk[r[9]],L.vtype[r[2]],L.level[r[3]],L.desig[r[4]],L.team[r[5]],L.name[r[6]],x['facility-name_fac']||x['visit_detail-name_vsc']||''].concat(keys.map(k=>o[k]||''))));
-  if(typeof XLSX==='undefined')return alert('XLSX library not loaded (needs internet once).');
-  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'Findings');
-  saveBlob('findings_'+(isState()?'state':S.user.district.toLowerCase().replace(/\W+/g,'_'))+'_'+new Date().toISOString().slice(0,10)+'.xlsx',new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  saveXlsx('findings_'+(isState()?'state':S.user.district.toLowerCase().replace(/\W+/g,'_'))+'_'+new Date().toISOString().slice(0,10)+'.xlsx',[{n:'Findings',a:aoa,title:'SamMPurna · Observations & findings',sub:filtDesc(),tab:'FFF97316',freezeCols:3}]);
  }catch(e){alert(netErr(e)?'Offline — this export needs a connection.':e.message)}finally{b.disabled=false;b.textContent=t0}};
 async function loadDet(r){const box=$('rdF'),key=r[10]+'|'+L.date[r[0]]+'|'+L.name[r[6]];
  const draw=x=>{if(!$('rdF')||$('rdF')!==box)return;const ks=x?Object.keys(x):[];
@@ -474,13 +472,54 @@ const toCSV=a=>'\ufeff'+a.map(r=>r.map(cell).join(',')).join('\r\n');
 const visitsA=()=>{const a=[['Date','District','Block','Visit type','Level','Designation','Team','Monitor','Other members','Place','Latitude','Longitude']];cur.forEach(r=>a.push([L.date[r[0]],L.dist[r[1]],L.blk[r[9]],L.vtype[r[2]],L.level[r[3]],L.desig[r[4]],L.team[r[5]],L.name[r[6]],String(r[11]||'').split('|').join(', '),GEO.name(r),r[7]?r[7]/100:'',r[8]?r[8]/100:'']));return a};
 const SETS={visits:['Visits',visitsA],matrix:['Matrix',()=>mxA],monitors:['Monitors',()=>mtA]};
 function saveBlob(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+/* ═════ styled XLSX (ExcelJS, loaded on first export; falls back to the plain SheetJS file if it cannot load) ═════ */
+const XL_MIME='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+let _xj=null;
+const loadExcelJS=()=>typeof ExcelJS!=='undefined'?Promise.resolve(true):(_xj||(_xj=new Promise(res=>{const t=document.createElement('script');t.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';t.onload=()=>res(true);t.onerror=()=>{_xj=null;res(false)};document.head.appendChild(t)})));
+const filtDesc=()=>{const p=[];[['dist','District'],['bk','Block'],['vt','Type'],['lv','Level'],['ds','Designation'],['tm','Team']].forEach(([id,l])=>{const e=$(id);if(e&&e.value!=='')p.push(l+': '+e.selectedOptions[0].text)});if($('from').value!==F0||$('to').value!==F1)p.push($('from').value+' to '+$('to').value);
+  return(isState()?'State view':'District: '+S.user.district)+' · Generated '+new Date().toISOString().slice(0,10)+' · '+(p.length?'Filters: '+p.join(' · '):'No filters (all data)')};
+async function saveXlsx(name,sheets){
+ const ok=await loadExcelJS();
+ if(!ok){if(typeof XLSX==='undefined')return alert('XLSX library not loaded (needs internet once).');
+  const wb=XLSX.utils.book_new();sheets.forEach(s=>{const ws=XLSX.utils.aoa_to_sheet(s.a);if(s.w)ws['!cols']=s.w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,s.n)});
+  return saveBlob(name,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:XL_MIME}))}
+ const fill=c=>({type:'pattern',pattern:'solid',fgColor:{argb:c}}),thin={style:'thin',color:{argb:'FFE5E7EB'}},bd={top:thin,left:thin,bottom:thin,right:thin};
+ const wb=new ExcelJS.Workbook();wb.creator='SamMPurna';wb.created=new Date();
+ sheets.forEach(s=>{
+  const ws=wb.addWorksheet(String(s.n).replace(/[\\/?*[\]:]/g,' ').slice(0,31),{properties:{tabColor:{argb:s.tab||'FF7C3AED'}},views:[{showGridLines:false}]}),a=s.a;
+  if(s.kind==='notes'){ws.getColumn(1).width=(s.w&&s.w[0])||110;
+   a.forEach((r,i)=>{const x=ws.addRow(r),c=x.getCell(1);if(i===0){c.font={bold:true,size:14,color:{argb:'FFFFFFFF'}};c.fill=fill('FF4C1D95');c.alignment={vertical:'middle',indent:1};x.height=26}
+    else{c.alignment={wrapText:true,vertical:'top',indent:1};c.font={size:11,color:{argb:'FF374151'}};c.border={bottom:thin}}});return}
+  const nc=a[0].length,big=a.length>5000;let hr=1;
+  if(s.title){ws.addRow([s.title]);ws.addRow([s.sub||'']);
+   if(nc>1){ws.mergeCells(1,1,1,nc);ws.mergeCells(2,1,2,nc)}
+   const t=ws.getCell(1,1),u=ws.getCell(2,1);t.font={bold:true,size:15,color:{argb:'FFFFFFFF'}};t.fill=fill('FF4C1D95');t.alignment={vertical:'middle',indent:1};ws.getRow(1).height=30;
+   u.font={italic:true,size:10,color:{argb:'FF6B7280'}};u.alignment={vertical:'middle',indent:1};u.fill=fill('FFF5F3FF');ws.getRow(2).height=20;hr=3}
+  const h=ws.addRow(a[0]);h.height=46;
+  h.eachCell({includeEmpty:true},c=>{c.font={bold:true,color:{argb:'FFFFFFFF'},size:11};c.fill=fill('FF6D28D9');c.alignment={horizontal:'center',vertical:'middle',wrapText:true};c.border={top:thin,left:thin,bottom:{style:'medium',color:{argb:'FFFB923C'}},right:thin}});
+  const hd=a[0].map(x=>String(x)),w=hd.map((x,i)=>{if(s.w&&s.w[i])return s.w[i];let m=Math.min(x.length*1.15+3,34);for(let r=1;r<Math.min(a.length,400);r++){const l=String(a[r][i]==null?'':a[r][i]).length;if(l>m)m=l}return Math.max(9,Math.min(m+2,48))});
+  w.forEach((x,i)=>ws.getColumn(i+1).width=x);
+  const body=a.slice(1),hasTot=body.length&&/^total$/i.test(String(body[body.length-1][0])),lastData=hr+body.length-(hasTot?1:0);
+  if(big)ws.addRows(body);
+  else body.forEach((row,i)=>{const x=ws.addRow(row),tot=hasTot&&i===body.length-1;
+   x.eachCell({includeEmpty:true},(c,ci)=>{const v=c.value,num=typeof v==='number';c.border=bd;c.alignment={vertical:'top',horizontal:num?'right':'left',wrapText:w[ci-1]>=40};
+    if(num)c.numFmt=Number.isInteger(v)?'#,##0':(/lat|lon/i.test(hd[ci-1])?'0.00':'0.0');
+    if(i%2)c.fill=fill('FFF5F3FF');
+    if(String(hd[ci-1])==='Status'){if(v==='Visited'){c.font={bold:true,color:{argb:'FF166534'}};c.fill=fill('FFDCFCE7');c.alignment={horizontal:'center',vertical:'top'}}else if(v==='Not visited'){c.font={bold:true,color:{argb:'FF991B1B'}};c.fill=fill('FFFEE2E2');c.alignment={horizontal:'center',vertical:'top'}}}
+    if(/not visited \(names\)/i.test(hd[ci-1])&&v)c.font={color:{argb:'FF991B1B'}};
+    if(/^blocks visited \(names\)/i.test(hd[ci-1])&&v)c.font={color:{argb:'FF166534'}};
+    if(tot){c.font={bold:true};c.fill=fill('FFEDE9FE');c.border={top:{style:'medium',color:{argb:'FF6D28D9'}},bottom:{style:'medium',color:{argb:'FF6D28D9'}},left:thin,right:thin}}})});
+  if(!big&&lastData>hr)hd.forEach((x,i)=>{if(/%/.test(x))ws.addConditionalFormatting({ref:ws.getCell(hr+1,i+1).address+':'+ws.getCell(lastData,i+1).address,rules:[{type:'colorScale',cfvo:[{type:'num',value:0},{type:'num',value:50},{type:'num',value:100}],color:[{argb:'FFFCA5A5'},{argb:'FFFDE68A'},{argb:'FF86EFAC'}]}]})});
+  ws.views=[{state:'frozen',ySplit:hr,xSplit:s.freezeCols||0,showGridLines:false}];
+  if(lastData>hr)ws.autoFilter={from:{row:hr,column:1},to:{row:lastData,column:nc}};
+  ws.pageSetup={orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:hr+':'+hr,paperSize:9};
+  ws.headerFooter={oddFooter:'&LSamMPurna&C&A&RPage &P of &N'}});
+ saveBlob(name,new Blob([await wb.xlsx.writeBuffer()],{type:XL_MIME}))}
 function dl(fmt){const k=$('dset').value,a=SETS[k][1](),tag=isState()?'state':S.user.district.toLowerCase().replace(/\W+/g,'_'),sl=s=>String(s).trim().replace(/[^\w]+/g,'_').replace(/^_+|_+$/g,''),sel=id=>{const e=$(id);return e&&e.value!==''?sl(e.selectedOptions[0].text):''},rng=($('from').value!==F0||$('to').value!==F1)?$('from').value+'_to_'+$('to').value:'',name=['field_visits',k,sel('dist')||tag,sel('bk'),sel('vt'),sel('lv'),sel('ds'),sel('tm'),rng,new Date().toISOString().slice(0,10)].filter(Boolean).join('_')+'.'+fmt;
   if(fmt==='csv')return saveBlob(name,new Blob([toCSV(a)],{type:'text/csv;charset=utf-8'}));
-  if(typeof XLSX==='undefined')return alert('XLSX library not loaded (needs internet once).');
-  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a),SETS[k][0]);saveBlob(name,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))}
+  return saveXlsx(name,[{n:SETS[k][0],a,title:'SamMPurna · '+({visits:'Field visits',matrix:'District / block matrix',monitors:'Monitors'})[k],sub:filtDesc(),freezeCols:k==='monitors'?2:0}])}
 $('dcsv').onclick=()=>dl('csv');$('dxl').onclick=()=>dl('xlsx');
 function distReport(){
- if(typeof XLSX==='undefined')return alert('XLSX library not loaded (needs internet once).');
  const allB={},last={},vis={},di=$('dist').value,none=b=>L.blk[b]==='Unspecified'||L.blk[b]==='na';
  R.forEach(r=>{const b=r[9];if(none(b))return;(allB[r[1]]||(allB[r[1]]=new Set())).add(b);const k=r[1]+'|'+b,d=L.date[r[0]];if(!last[k]||d>last[k])last[k]=d});
  cur.forEach(r=>{const b=r[9];if(none(b))return;const k=r[1]+'|'+b;vis[k]=(vis[k]||0)+1});
@@ -497,11 +536,11 @@ function distReport(){
   tb+=bl.length;tv+=v;tn+=tot;te+=expD;ta+=act});
  sum.push(['TOTAL',tb,tv,tb-tv,tb?Math.round(1000*tv/tb)/10:0,tn,'','','',te,ta,te?Math.round(1000*ta/te)/10:0]);
  const note=[['Notes'],['Counts follow the filters currently selected in the app (dates, visit type, level, designation, team).'],['"Blocks in district" are all blocks that appear in any visit in the data for that district, so a block that has never had a visit recorded cannot be listed.'],['Visits with no block recorded are left out of the block counts (they are still counted in "Actual visits (all)").'],['Expected visits = '+EXP+' per designation per district. Designations counted: '+(dl.length?dl.map(i=>L.desig[i]).join(', '):'none')+' (the blank "other" group is not counted as a designation). If a Designation filter is selected, only that designation is used.'],['"Designation-wise" sheet: expected vs actual visits for each district and designation, with the shortfall. Actual visits follow the filters currently selected.']];
- const wb=XLSX.utils.book_new(),add=(n,a,w)=>{const ws=XLSX.utils.aoa_to_sheet(a);ws['!cols']=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)};
- add('District summary',sum,[24,18,15,18,16,18,60,60,40,22,16,13]);add('Designation-wise',dsh,[24,34,16,14,12,14]);add('Block detail',det,[24,26,10,14,20]);add('Not visited',nv,[24,26,20]);add('Notes',note,[110]);
+ const sh=[],T='SamMPurna · ',SUB=filtDesc(),add=(n,a,w,o)=>sh.push(Object.assign({n,a,w},o||{}));
+ add('District summary',sum,[22,12,12,12,12,18,55,55,34,18,12,12],{title:T+'District report: block coverage & expected visits',sub:SUB,freezeCols:1});add('Designation-wise',dsh,[22,32,14,14,12,13],{title:T+'Expected vs actual visits by designation',sub:SUB,tab:'FFF97316',freezeCols:1});add('Block detail',det,[22,28,10,14,20],{title:T+'Block-wise visit status',sub:SUB,tab:'FF6366F1',freezeCols:1});add('Not visited',nv,[22,28,20],{title:T+'Blocks not visited',sub:SUB,tab:'FFEF4444'});add('Notes',note,[110],{kind:'notes',tab:'FF9CA3AF'});
  const tag=isState()?'state':S.user.district.toLowerCase().replace(/\W+/g,'_'),sl=s=>String(s).trim().replace(/[^\w]+/g,'_').replace(/^_+|_+$/g,''),sel=id=>{const e=$(id);return e&&e.value!==''?sl(e.selectedOptions[0].text):''},rng=($('from').value!==F0||$('to').value!==F1)?$('from').value+'_to_'+$('to').value:'';
  const name=['district_block_report',sel('dist')||tag,sel('vt'),sel('lv'),sel('ds'),sel('tm'),rng,new Date().toISOString().slice(0,10)].filter(Boolean).join('_')+'.xlsx';
- saveBlob(name,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))}
+ return saveXlsx(name,sh)}
 $('dRep').onclick=distReport;
 
 

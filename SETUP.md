@@ -85,3 +85,6 @@ The names of monitors 2-4 are stored per visit in column L (**Members**). Rows s
 - To fill every row at once, run `backfillMembers()` once from the Apps Script editor (run again if it says "Stopped").
 - If a row's details disappeared after an earlier **Add new rows**, run `repairMisplacedExtra()` once, then `backfillMembers()`. An older version wrote the details JSON into column L instead of column K (Extra); the repair moves it back.
 After updating `Code.gs`: Deploy → Manage deployments → Edit → New version, then push `index.html` and `sw.js`.
+
+## Styled Excel downloads
+All XLSX downloads (Filtered visits / Block matrix / Monitors, District report, Findings) are formatted: title banner with the active filters, coloured header row, banded rows, frozen header, filter dropdowns, Visited / Not visited colouring, red-to-green scale on % columns, bold TOTAL row and print-ready landscape pages. This uses ExcelJS, loaded from cdnjs the first time you export (cached for offline afterwards by the service worker). If it cannot load, the app falls back to the plain, unformatted XLSX. Exports over 5,000 rows keep the header, frozen row, filters and widths but skip per-row banding and borders so they stay fast on phones. CSV is plain text by nature and cannot carry formatting; it keeps the UTF-8 BOM so Excel shows names correctly.
