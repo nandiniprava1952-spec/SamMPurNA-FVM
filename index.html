@@ -167,7 +167,7 @@ th,td{padding:8px 8px;font-size:12.5px}
 <label>Visit date from<input type="date" id="from"></label><label>Visit date to<input type="date" id="to"></label>
 <label id="distWrap">District<select id="dist"></select></label><label>Block<select id="bk"></select></label><label>Visit type<select id="vt"></select></label>
 <label>Level<select id="lv"></select></label><label>Designation<select id="ds"></select></label><label>Team<select id="tm"></select></label><button id="rs">Reset</button>
-<label class="up" id="upW" hidden>⬆ Upload CSV / XLSX<input type="file" id="up" accept=".csv,.xlsx,.xls" hidden></label><label>Export<select id="dset"><option value="visits">Filtered visits</option><option value="matrix">Block matrix</option><option value="monitors">Monitors</option></select></label><button id="dcsv">⬇ CSV</button><button id="dxl">⬇ XLSX</button></div>
+<label class="up" id="upW" hidden>⬆ Upload CSV / XLSX<input type="file" id="up" accept=".csv,.xlsx,.xls" hidden></label><label>Export<select id="dset"><option value="visits">Filtered visits</option><option value="matrix">Block matrix</option><option value="monitors">Monitors</option></select></label><button id="dcsv">⬇ CSV</button><button id="dxl">⬇ XLSX</button><button id="dRep" title="District-wise report: every block marked visited / not visited, with number of visits (XLSX)">⬇ District report</button></div>
 
 <div class="c" id="upP" hidden style="margin:10px 16px 0"><h2 style="margin-top:0">Upload visits</h2><span id="upInfo" class="mut"></span>
   <div class="row"><button class="btn p" id="upApp" disabled>Add new rows (skip duplicates)</button><button class="btn" id="upRep" disabled>Replace all cloud data</button><button class="btn" id="upX">Close</button></div>
@@ -479,6 +479,26 @@ function dl(fmt){const k=$('dset').value,a=SETS[k][1](),tag=isState()?'state':S.
   if(typeof XLSX==='undefined')return alert('XLSX library not loaded (needs internet once).');
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a),SETS[k][0]);saveBlob(name,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))}
 $('dcsv').onclick=()=>dl('csv');$('dxl').onclick=()=>dl('xlsx');
+function distReport(){
+ if(typeof XLSX==='undefined')return alert('XLSX library not loaded (needs internet once).');
+ const allB={},last={},vis={},di=$('dist').value,none=b=>L.blk[b]==='Unspecified'||L.blk[b]==='na';
+ R.forEach(r=>{const b=r[9];if(none(b))return;(allB[r[1]]||(allB[r[1]]=new Set())).add(b);const k=r[1]+'|'+b,d=L.date[r[0]];if(!last[k]||d>last[k])last[k]=d});
+ cur.forEach(r=>{const b=r[9];if(none(b))return;const k=r[1]+'|'+b;vis[k]=(vis[k]||0)+1});
+ const ds=Object.keys(allB).filter(d=>di===''||d==di).sort((a,b)=>L.dist[a].localeCompare(L.dist[b]));
+ const sum=[['District','Blocks in district','Blocks visited','Blocks not visited','% blocks covered','Total visits']],det=[['District','Block','Visits','Status','Last visit (any time)']],nv=[['District','Block','Last visit (any time)']];
+ let tb=0,tv=0,tn=0;
+ ds.forEach(d=>{const bl=[...allB[d]].sort((a,b)=>L.blk[a].localeCompare(L.blk[b]));let v=0,tot=0;
+  bl.forEach(b=>{const n=vis[d+'|'+b]||0,l=last[d+'|'+b]||'';tot+=n;if(n)v++;else nv.push([L.dist[d],L.blk[b],l]);det.push([L.dist[d],L.blk[b],n,n?'Visited':'Not visited',l])});
+  sum.push([L.dist[d],bl.length,v,bl.length-v,bl.length?Math.round(1000*v/bl.length)/10:0,tot]);tb+=bl.length;tv+=v;tn+=tot});
+ sum.push(['TOTAL',tb,tv,tb-tv,tb?Math.round(1000*tv/tb)/10:0,tn]);
+ const note=[['Notes'],['Counts follow the filters currently selected in the app (dates, visit type, level, designation, team).'],['"Blocks in district" are all blocks that appear in any visit in the data for that district, so a block that has never had a visit recorded cannot be listed.'],['Visits with no block recorded are left out.']];
+ const wb=XLSX.utils.book_new(),add=(n,a,w)=>{const ws=XLSX.utils.aoa_to_sheet(a);ws['!cols']=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)};
+ add('District summary',sum,[24,18,15,18,16,13]);add('Block detail',det,[24,26,10,14,20]);add('Not visited',nv,[24,26,20]);add('Notes',note,[110]);
+ const tag=isState()?'state':S.user.district.toLowerCase().replace(/\W+/g,'_'),sl=s=>String(s).trim().replace(/[^\w]+/g,'_').replace(/^_+|_+$/g,''),sel=id=>{const e=$(id);return e&&e.value!==''?sl(e.selectedOptions[0].text):''},rng=($('from').value!==F0||$('to').value!==F1)?$('from').value+'_to_'+$('to').value:'';
+ const name=['district_block_report',sel('dist')||tag,sel('vt'),sel('lv'),sel('ds'),sel('tm'),rng,new Date().toISOString().slice(0,10)].filter(Boolean).join('_')+'.xlsx';
+ saveBlob(name,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))}
+$('dRep').onclick=distReport;
+
 
 /* ═════ ADMIN (State only): upload → cloud, users ═════ */
 const AL={date:['visit_detail-cdate','Date'],d1:['monitor-district1'],d2:['visit_detail-district2','District'],blk:['visit_detail-block2','Block'],b1:['monitor-block1'],vtype:['visit_detail-visit_type','Visit type'],level:['monitor-level','Level'],desig:['monitor-designation1','Designation'],team:['visit-visit_team','Team'],name:['monitor-name1','Monitor'],n2:['monitor-name2'],n3:['monitor-name3'],n4:['monitor-name4'],lat:['visit_detail-geo_location-Latitude','Latitude'],lon:['visit_detail-geo_location-Longitude','Longitude']};
