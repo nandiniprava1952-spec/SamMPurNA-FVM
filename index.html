@@ -487,7 +487,7 @@ async function saveXlsx(name,sheets){
  const wb=new ExcelJS.Workbook();wb.creator='SamMPurna';wb.created=new Date();
  sheets.forEach(s=>{
   const ws=wb.addWorksheet(String(s.n).replace(/[\\/?*[\]:]/g,' ').slice(0,31),{properties:{tabColor:{argb:s.tab||'FF7C3AED'}},views:[{showGridLines:false}]}),a=s.a;
-  if(s.kind==='notes'){ws.getColumn(1).width=(s.w&&s.w[0])||110;
+  if(s.kind==='notes'){ws.getColumn(1).width=(s.w&&s.w[0])||100;ws.pageSetup={paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,margins:{left:.4,right:.4,top:.5,bottom:.6,header:.25,footer:.3},orientation:'portrait'};ws.headerFooter={oddFooter:'&L&8SamMPurna&C&8Page &P of &N&R&8&D'};
    a.forEach((r,i)=>{const x=ws.addRow(r),c=x.getCell(1);if(i===0){c.font={bold:true,size:14,color:{argb:'FFFFFFFF'}};c.fill=fill('FF4C1D95');c.alignment={vertical:'middle',indent:1};x.height=26}
     else{c.alignment={wrapText:true,vertical:'top',indent:1};c.font={size:11,color:{argb:'FF374151'}};c.border={bottom:thin}}});return}
   const nc=a[0].length,big=a.length>5000;let hr=1;
@@ -499,10 +499,12 @@ async function saveXlsx(name,sheets){
   h.eachCell({includeEmpty:true},c=>{c.font={bold:true,color:{argb:'FFFFFFFF'},size:11};c.fill=fill('FF6D28D9');c.alignment={horizontal:'center',vertical:'middle',wrapText:true};c.border={top:thin,left:thin,bottom:{style:'medium',color:{argb:'FFFB923C'}},right:thin}});
   const hd=a[0].map(x=>String(x)),w=hd.map((x,i)=>{if(s.w&&s.w[i])return s.w[i];let m=Math.min(x.length*1.15+3,34);for(let r=1;r<Math.min(a.length,400);r++){const l=String(a[r][i]==null?'':a[r][i]).length;if(l>m)m=l}return Math.max(9,Math.min(m+2,48))});
   w.forEach((x,i)=>ws.getColumn(i+1).width=x);
+  h.height=Math.max(30,Math.min(96,15*Math.max(...hd.map((x,i)=>Math.ceil(x.length/Math.max(4,w[i]-1))))+8));
+  ws.pageSetup={paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,margins:{left:.4,right:.4,top:.5,bottom:.6,header:.25,footer:.3},orientation:'landscape',printTitlesRow:hr+':'+hr};ws.headerFooter={oddFooter:'&L&8SamMPurna&C&8Page &P of &N&R&8&D'};
   const body=a.slice(1),hasTot=body.length&&/^total$/i.test(String(body[body.length-1][0])),lastData=hr+body.length-(hasTot?1:0);
   if(big)ws.addRows(body);
   else body.forEach((row,i)=>{const x=ws.addRow(row),tot=hasTot&&i===body.length-1;
-   x.eachCell({includeEmpty:true},(c,ci)=>{const v=c.value,num=typeof v==='number';c.border=bd;c.alignment={vertical:'top',horizontal:num?'right':'left',wrapText:w[ci-1]>=40};
+   x.eachCell({includeEmpty:true},(c,ci)=>{const v=c.value,num=typeof v==='number';c.border=bd;c.alignment={vertical:'top',horizontal:num?'right':'left',wrapText:w[ci-1]>=26};
     if(num)c.numFmt=Number.isInteger(v)?'#,##0':(/lat|lon/i.test(hd[ci-1])?'0.00':'0.0');
     if(i%2)c.fill=fill('FFF5F3FF');
     if(String(hd[ci-1])==='Status'){if(v==='Visited'){c.font={bold:true,color:{argb:'FF166534'}};c.fill=fill('FFDCFCE7');c.alignment={horizontal:'center',vertical:'top'}}else if(v==='Not visited'){c.font={bold:true,color:{argb:'FF991B1B'}};c.fill=fill('FFFEE2E2');c.alignment={horizontal:'center',vertical:'top'}}}
@@ -537,7 +539,7 @@ function distReport(){
  sum.push(['TOTAL',tb,tv,tb-tv,tn,'','','',te]);
  const note=[['Notes'],['Counts follow the filters currently selected in the app (dates, visit type, level, designation, team).'],['"Blocks in district" are all blocks that appear in any visit in the data for that district, so a block that has never had a visit recorded cannot be listed.'],['Visits with no block recorded are left out of the block counts.'],['Expected visits = '+EXP+' per designation per district. Designations counted: '+(dl.length?dl.map(i=>L.desig[i]).join(', '):'none')+' (the blank "other" group is not counted as a designation). If a Designation filter is selected, only that designation is used.'],['"Designation-wise" sheet: expected vs actual visits for each district and designation, with the shortfall. Actual visits follow the filters currently selected.']];
  const sh=[],T='SamMPurna · ',SUB=filtDesc(),add=(n,a,w,o)=>sh.push(Object.assign({n,a,w},o||{}));
- add('District summary',sum,[22,12,12,12,18,55,55,34,18],{title:T+'District report: block coverage & expected visits',sub:SUB,freezeCols:1});add('Designation-wise',dsh,[22,32,14,14,12,13],{title:T+'Expected vs actual visits by designation',sub:SUB,tab:'FFF97316',freezeCols:1});add('Block detail',det,[22,28,10,14,20],{title:T+'Block-wise visit status',sub:SUB,tab:'FF6366F1',freezeCols:1});add('Not visited',nv,[22,28,20],{title:T+'Blocks not visited',sub:SUB,tab:'FFEF4444'});add('Notes',note,[110],{kind:'notes',tab:'FF9CA3AF'});
+ add('District summary',sum,[20,9,9,10,13,34,34,26,11],{title:T+'District report: block coverage & expected visits',sub:SUB,freezeCols:1});add('Designation-wise',dsh,[22,32,14,14,12,13],{title:T+'Expected vs actual visits by designation',sub:SUB,tab:'FFF97316',freezeCols:1});add('Block detail',det,[22,28,10,14,20],{title:T+'Block-wise visit status',sub:SUB,tab:'FF6366F1',freezeCols:1});add('Not visited',nv,[22,28,20],{title:T+'Blocks not visited',sub:SUB,tab:'FFEF4444'});add('Notes',note,[100],{kind:'notes',tab:'FF9CA3AF'});
  const tag=isState()?'state':S.user.district.toLowerCase().replace(/\W+/g,'_'),sl=s=>String(s).trim().replace(/[^\w]+/g,'_').replace(/^_+|_+$/g,''),sel=id=>{const e=$(id);return e&&e.value!==''?sl(e.selectedOptions[0].text):''},rng=($('from').value!==F0||$('to').value!==F1)?$('from').value+'_to_'+$('to').value:'';
  const name=['district_block_report',sel('dist')||tag,sel('vt'),sel('lv'),sel('ds'),sel('tm'),rng,new Date().toISOString().slice(0,10)].filter(Boolean).join('_')+'.xlsx';
  return saveXlsx(name,sh)}
