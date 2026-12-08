@@ -515,7 +515,8 @@ async function saveXlsx(name,sheets,asBlob){
   if(!big&&lastData>hr)hd.forEach((x,i)=>{if(/%/.test(x))ws.addConditionalFormatting({ref:ws.getCell(hr+1,i+1).address+':'+ws.getCell(lastData,i+1).address,rules:[{type:'colorScale',cfvo:[{type:'num',value:0},{type:'num',value:50},{type:'num',value:100}],color:[{argb:'FFFCA5A5'},{argb:'FFFDE68A'},{argb:'FF86EFAC'}]}]})});
   ws.views=[{state:'frozen',ySplit:hr,xSplit:s.freezeCols||0,showGridLines:false}];
   if(lastData>hr)ws.autoFilter={from:{row:hr,column:1},to:{row:lastData,column:nc}};
-  ws.pageSetup={orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:hr+':'+hr,paperSize:9};
+  if(s.big){const nn=a.length,rh=Math.max(24,Math.min(50,Math.floor(640/(nn+2)))),fs=rh>=40?16:rh>=28?14:12;ws.eachRow((row,rn)=>{if(rn>=hr){if(rn>hr)row.height=rh;row.eachCell({includeEmpty:true},c=>{c.font=Object.assign({},c.font,{size:fs});c.alignment=Object.assign({},c.alignment,{vertical:'middle'})})}})}
+  ws.pageSetup={orientation:s.orient||'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:hr+':'+hr,paperSize:9,horizontalCentered:true,margins:{left:.5,right:.5,top:.6,bottom:.7,header:.3,footer:.3}};
   ws.headerFooter={oddFooter:'&LSamMPurna&C&A&RPage &P of &N'}});
  const xb=new Blob([await wb.xlsx.writeBuffer()],{type:XL_MIME});return asBlob?xb:saveBlob(name,xb)}
 function dl(fmt){const k=$('dset').value,a=SETS[k][1](),tag=isState()?'state':S.user.district.toLowerCase().replace(/\W+/g,'_'),sl=s=>String(s).trim().replace(/[^\w]+/g,'_').replace(/^_+|_+$/g,''),sel=id=>{const e=$(id);return e&&e.value!==''?sl(e.selectedOptions[0].text):''},rng=($('from').value!==F0||$('to').value!==F1)?$('from').value+'_to_'+$('to').value:'',name=['field_visits',k,sel('dist')||tag,sel('bk'),sel('vt'),sel('lv'),sel('ds'),sel('tm'),rng,new Date().toISOString().slice(0,10)].filter(Boolean).join('_')+'.'+fmt;
@@ -561,7 +562,7 @@ function blockCalc(){
  const note=[['Notes'],['Minimum visits = '+MINPM+' per block per month. The period is '+f+' to '+t+' = '+mlab+' (calendar months touched by the date range), so the minimum per block is '+MIN+'.'],['Visits done follow the filters currently selected in the app (dates, visit type, level, designation, team).'],['Blocks listed are all blocks that appear in any visit in the data for that district; a block that has never had a visit recorded cannot be listed. Visits with no block recorded are left out.']];
  return{blk,dt,H1,note,T:'SamMPurna · ',SUB:filtDesc()+' · '+MINPM+' visits per block per month x '+mlab}}
 function bGroups(c){const g={};c.blk.slice(1,-1).forEach(r=>(g[r[0]]||(g[r[0]]=[])).push(r));return g}
-function bSheet(c,dn,rows){const a=[['Block',c.H1,'Visits done']].concat(rows.map(r=>[r[1],r[2],r[3]]));a.push(['TOTAL',rows.reduce((s,r)=>s+r[2],0),rows.reduce((s,r)=>s+r[3],0)]);return{a,w:[30,26,12],title:c.T+'Block-wise visits: '+dn,sub:c.SUB,freezeCols:1}}
+function bSheet(c,dn,rows){const a=[['Block',c.H1,'Visits done']].concat(rows.map(r=>[r[1],r[2],r[3]]));a.push(['TOTAL',rows.reduce((s,r)=>s+r[2],0),rows.reduce((s,r)=>s+r[3],0)]);return{a,w:[40,32,18],big:true,orient:'portrait',title:c.T+'Block-wise visits: '+dn,sub:c.SUB,freezeCols:1}}
 function blockReport(byDist){
  const c=blockCalc(),T=c.T,SUB=c.SUB,dtS={n:'District totals',a:c.dt,w:[22,10,24,12],title:T+'District totals: minimum vs visits done',sub:SUB,tab:'FFF97316',freezeCols:1},ntS={n:'Notes',a:c.note,w:[100],kind:'notes',tab:'FF9CA3AF'};
  let sh;if(!byDist)sh=[{n:'Block-wise visits',a:c.blk,w:[22,28,24,12],title:T+'Block-wise visits per district',sub:SUB,freezeCols:1},dtS,ntS];
