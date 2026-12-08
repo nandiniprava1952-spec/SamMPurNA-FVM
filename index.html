@@ -167,7 +167,7 @@ th,td{padding:8px 8px;font-size:12.5px}
 <label>Visit date from<input type="date" id="from"></label><label>Visit date to<input type="date" id="to"></label>
 <label id="distWrap">District<select id="dist"></select></label><label>Block<select id="bk"></select></label><label>Visit type<select id="vt"></select></label>
 <label>Level<select id="lv"></select></label><label>Designation<select id="ds"></select></label><label>Team<select id="tm"></select></label><button id="rs">Reset</button>
-<label class="up" id="upW" hidden>⬆ Upload CSV / XLSX<input type="file" id="up" accept=".csv,.xlsx,.xls" hidden></label><label>Export<select id="dset"><option value="visits">Filtered visits</option><option value="matrix">Block matrix</option><option value="monitors">Monitors</option></select></label><button id="dcsv">⬇ CSV</button><button id="dxl">⬇ XLSX</button><button id="dRep" title="District-wise report: visited / not visited block names, visits, and expected visits (10 per designation) (XLSX)">⬇ District report</button><button id="bRep" title="Block-wise report: minimum visits (10 per month) vs visits done, for every block in each district (XLSX)">⬇ Block report</button></div>
+<label class="up" id="upW" hidden>⬆ Upload CSV / XLSX<input type="file" id="up" accept=".csv,.xlsx,.xls" hidden></label><label>Export<select id="dset"><option value="visits">Filtered visits</option><option value="matrix">Block matrix</option><option value="monitors">Monitors</option></select></label><button id="dcsv">⬇ CSV</button><button id="dxl">⬇ XLSX</button><button id="dRep" title="District-wise report: visited / not visited block names, visits, and expected visits (10 per designation) (XLSX)">⬇ District report</button><button id="bRep" title="Block-wise report: minimum visits (10 per month) vs visits done, for every block in each district (XLSX)">⬇ Block report</button><button id="bRepD" title="Same block report, with a separate sheet for every district (XLSX)">⬇ Block report by district</button></div>
 
 <div class="c" id="upP" hidden style="margin:10px 16px 0"><h2 style="margin-top:0">Upload visits</h2><span id="upInfo" class="mut"></span>
   <div class="row"><button class="btn p" id="upApp" disabled>Add new rows (skip duplicates)</button><button class="btn" id="upRep" disabled>Replace all cloud data</button><button class="btn" id="upX">Close</button></div>
@@ -545,7 +545,7 @@ function distReport(){
  return saveXlsx(name,sh)}
 $('dRep').onclick=distReport;
 
-function blockReport(){
+function blockReport(byDist){
  const MINPM=10,none=b=>L.blk[b]==='Unspecified'||L.blk[b]==='na',di=$('dist').value,f=$('from').value||F0,t=$('to').value||F1;
  const months=Math.max(1,(+t.slice(0,4)-+f.slice(0,4))*12+(+t.slice(5,7)-+f.slice(5,7))+1),MIN=MINPM*months,mlab=months+' month'+(months>1?'s':'');
  const allB={},vis={};R.forEach(r=>{const b=r[9];if(none(b))return;(allB[r[1]]||(allB[r[1]]=new Set())).add(b)});
@@ -556,10 +556,14 @@ function blockReport(){
   dt.push([L.dist[d],bl.length,bl.length*MIN,done]);tbk+=bl.length;tmin+=bl.length*MIN;tdone+=done});
  blk.push(['TOTAL','',tmin,tdone]);dt.push(['TOTAL',tbk,tmin,tdone]);
  const note=[['Notes'],['Minimum visits = '+MINPM+' per block per month. The period is '+f+' to '+t+' = '+mlab+' (calendar months touched by the date range), so the minimum per block is '+MIN+'.'],['Visits done follow the filters currently selected in the app (dates, visit type, level, designation, team).'],['Blocks listed are all blocks that appear in any visit in the data for that district; a block that has never had a visit recorded cannot be listed. Visits with no block recorded are left out.']];
- const T='SamMPurna · ',SUB=filtDesc()+' · '+MINPM+' visits per block per month x '+mlab,sh=[{n:'Block-wise visits',a:blk,w:[22,28,24,12],title:T+'Block-wise visits per district',sub:SUB,freezeCols:1},{n:'District totals',a:dt,w:[22,10,24,12],title:T+'District totals: minimum vs visits done',sub:SUB,tab:'FFF97316',freezeCols:1},{n:'Notes',a:note,w:[100],kind:'notes',tab:'FF9CA3AF'}];
+ const T='SamMPurna · ',SUB=filtDesc()+' · '+MINPM+' visits per block per month x '+mlab,dtS={n:'District totals',a:dt,w:[22,10,24,12],title:T+'District totals: minimum vs visits done',sub:SUB,tab:'FFF97316',freezeCols:1},ntS={n:'Notes',a:note,w:[100],kind:'notes',tab:'FF9CA3AF'};
+ let sh;if(!byDist)sh=[{n:'Block-wise visits',a:blk,w:[22,28,24,12],title:T+'Block-wise visits per district',sub:SUB,freezeCols:1},dtS,ntS];
+ else{const grp={},used={dtotals:1,notes:1};blk.slice(1,-1).forEach(r=>(grp[r[0]]||(grp[r[0]]=[])).push(r));
+  const per=Object.keys(grp).map((dn,ix)=>{let nm=dn.replace(/[\[\]:*?\/\\]/g,' ').trim().slice(0,31)||'District';if(used[nm.toLowerCase()])nm=nm.slice(0,27)+'_'+(ix+1);used[nm.toLowerCase()]=1;const rows=grp[dn],a=[['Block',H1,'Visits done']].concat(rows.map(r=>[r[1],r[2],r[3]]));a.push(['TOTAL',rows.reduce((s,r)=>s+r[2],0),rows.reduce((s,r)=>s+r[3],0)]);return{n:nm,a,w:[30,26,12],title:T+'Block-wise visits: '+dn,sub:SUB,tab:'FF6366F1',freezeCols:1}});
+  sh=[dtS].concat(per,[ntS])}
  const tag=isState()?'state':S.user.district.toLowerCase().replace(/\W+/g,'_'),sl=s=>String(s).trim().replace(/[^\w]+/g,'_').replace(/^_+|_+$/g,''),sel=id=>{const e=$(id);return e&&e.value!==''?sl(e.selectedOptions[0].text):''},rng=($('from').value!==F0||$('to').value!==F1)?$('from').value+'_to_'+$('to').value:'';
- return saveXlsx(['block_wise_visits',sel('dist')||tag,sel('vt'),sel('lv'),sel('ds'),sel('tm'),rng,new Date().toISOString().slice(0,10)].filter(Boolean).join('_')+'.xlsx',sh)}
-$('bRep').onclick=blockReport;
+ return saveXlsx(['block_wise_visits'+(byDist?'_by_district':''),sel('dist')||tag,sel('vt'),sel('lv'),sel('ds'),sel('tm'),rng,new Date().toISOString().slice(0,10)].filter(Boolean).join('_')+'.xlsx',sh)}
+$('bRep').onclick=()=>blockReport(false);$('bRepD').onclick=()=>blockReport(true);
 
 
 /* ═════ ADMIN (State only): upload → cloud, users ═════ */
