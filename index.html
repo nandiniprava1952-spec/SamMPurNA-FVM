@@ -564,6 +564,7 @@ function blockCalc(){
 function bGroups(c){const g={};c.blk.slice(1,-1).forEach(r=>(g[r[0]]||(g[r[0]]=[])).push(r));return g}
 function bSheet(c,dn,rows){const a=[['Block',c.H1,'Visits done']].concat(rows.map(r=>[r[1],r[2],r[3]]));a.push(['TOTAL',rows.reduce((s,r)=>s+r[2],0),rows.reduce((s,r)=>s+r[3],0)]);return{a,w:[40,32,18],big:true,orient:'portrait',title:c.T+'Block-wise visits: '+dn,sub:c.SUB,freezeCols:1}}
 function blockReport(byDist){
+ if(byDist&&!isState())return;
  const c=blockCalc(),T=c.T,SUB=c.SUB,dtS={n:'District totals',a:c.dt,w:[22,10,24,12],title:T+'District totals: minimum vs visits done',sub:SUB,tab:'FFF97316',freezeCols:1},ntS={n:'Notes',a:c.note,w:[100],kind:'notes',tab:'FF9CA3AF'};
  let sh;if(!byDist)sh=[{n:'Block-wise visits',a:c.blk,w:[22,28,24,12],title:T+'Block-wise visits per district',sub:SUB,freezeCols:1},dtS,ntS];
  else{const grp=bGroups(c),used={dtotals:1,notes:1};
