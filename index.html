@@ -167,7 +167,7 @@ th,td{padding:8px 8px;font-size:12.5px}
 <label>Visit date from<input type="date" id="from"></label><label>Visit date to<input type="date" id="to"></label>
 <label id="distWrap">District<select id="dist"></select></label><label>Block<select id="bk"></select></label><label>Visit type<select id="vt"></select></label>
 <label>Level<select id="lv"></select></label><label>Designation<select id="ds"></select></label><label>Team<select id="tm"></select></label><button id="rs">Reset</button>
-<label class="up" id="upW" hidden>⬆ Upload CSV / XLSX<input type="file" id="up" accept=".csv,.xlsx,.xls" hidden></label><label>Export<select id="dset"><option value="visits">Filtered visits</option><option value="matrix">Block matrix</option><option value="monitors">Monitors</option></select></label><button id="dcsv">⬇ CSV</button><button id="dxl">⬇ XLSX</button><button id="dRep" title="District-wise report: visited / not visited block names, visits, and expected visits (10 per designation) (XLSX)">⬇ District report</button><button id="bRep" title="Block-wise report: minimum visits (10 per month) vs visits done, for every block in each district (XLSX)">⬇ Block report</button><button id="bRepD" title="Same block report, with a separate sheet for every district (XLSX)">⬇ Block report by district</button></div>
+<label class="up" id="upW" hidden>⬆ Upload CSV / XLSX<input type="file" id="up" accept=".csv,.xlsx,.xls" hidden></label><label>Export<select id="dset"><option value="visits">Filtered visits</option><option value="matrix">Block matrix</option><option value="monitors">Monitors</option></select></label><button id="dcsv">⬇ CSV</button><button id="dxl">⬇ XLSX</button><button id="dRep" title="District-wise report: visited / not visited block names, visits, and expected visits (10 per designation) (XLSX)">⬇ District report</button><button id="bRep" title="Block-wise report: minimum visits (10 per month) vs visits done, for every block in each district (XLSX)">⬇ Block report</button><button id="bRepD" hidden title="Same block report, with a separate sheet for every district (XLSX)">⬇ Block report by district</button><button id="bRepZ" hidden title="One separate XLSX file for every district, delivered together as a single ZIP (State login only)">⬇ Block reports ZIP (file per district)</button></div>
 
 <div class="c" id="upP" hidden style="margin:10px 16px 0"><h2 style="margin-top:0">Upload visits</h2><span id="upInfo" class="mut"></span>
   <div class="row"><button class="btn p" id="upApp" disabled>Add new rows (skip duplicates)</button><button class="btn" id="upRep" disabled>Replace all cloud data</button><button class="btn" id="upX">Close</button></div>
@@ -265,7 +265,7 @@ $('out').onclick=()=>logout();
 /* ═════ enter app / role-based UI ═════ */
 function applyRole(){const u=S.user,st=isState();
   $('who').innerHTML=esc(u.name||u.username)+' · <b>'+(st?'State':'District · '+esc(u.district))+'</b>';
-  $('tAdmin').hidden=!st;$('distWrap').hidden=!st;$('upW').hidden=!st;$('up').disabled=!st;if(!st){$('upP').hidden=true;staged=null}
+  $('tAdmin').hidden=!st;$('bRepD').hidden=!st;$('bRepZ').hidden=!st;$('distWrap').hidden=!st;$('upW').hidden=!st;$('up').disabled=!st;if(!st){$('upP').hidden=true;staged=null}
   $('tMx').textContent=st?'District / Block Matrix':'Block Matrix';
   document.querySelectorAll('#tabs button').forEach((b,i)=>b.classList.toggle('active',i===0));
   document.querySelectorAll('.v').forEach(v=>v.classList.toggle('on',v.id==='v1'));$('fbar').hidden=false}
@@ -475,14 +475,15 @@ function saveBlob(name,blob){const a=document.createElement('a');a.href=URL.crea
 /* ═════ styled XLSX (ExcelJS, loaded on first export; falls back to the plain SheetJS file if it cannot load) ═════ */
 const XL_MIME='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 let _xj=null;
+let _zj;const loadJSZip=()=>typeof JSZip!=='undefined'?Promise.resolve(true):(_zj||(_zj=new Promise(res=>{const t=document.createElement('script');t.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';t.onload=()=>res(true);t.onerror=()=>{_zj=null;res(false)};document.head.appendChild(t)})));
 const loadExcelJS=()=>typeof ExcelJS!=='undefined'?Promise.resolve(true):(_xj||(_xj=new Promise(res=>{const t=document.createElement('script');t.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';t.onload=()=>res(true);t.onerror=()=>{_xj=null;res(false)};document.head.appendChild(t)})));
 const filtDesc=()=>{const p=[];[['dist','District'],['bk','Block'],['vt','Type'],['lv','Level'],['ds','Designation'],['tm','Team']].forEach(([id,l])=>{const e=$(id);if(e&&e.value!=='')p.push(l+': '+e.selectedOptions[0].text)});if($('from').value!==F0||$('to').value!==F1)p.push($('from').value+' to '+$('to').value);
   return(isState()?'State view':'District: '+S.user.district)+' · Generated '+new Date().toISOString().slice(0,10)+' · '+(p.length?'Filters: '+p.join(' · '):'No filters (all data)')};
-async function saveXlsx(name,sheets){
+async function saveXlsx(name,sheets,asBlob){
  const ok=await loadExcelJS();
  if(!ok){if(typeof XLSX==='undefined')return alert('XLSX library not loaded (needs internet once).');
   const wb=XLSX.utils.book_new();sheets.forEach(s=>{const ws=XLSX.utils.aoa_to_sheet(s.a);if(s.w)ws['!cols']=s.w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,s.n)});
-  return saveBlob(name,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:XL_MIME}))}
+  const fb=new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:XL_MIME});return asBlob?fb:saveBlob(name,fb)}
  const fill=c=>({type:'pattern',pattern:'solid',fgColor:{argb:c}}),thin={style:'thin',color:{argb:'FFE5E7EB'}},bd={top:thin,left:thin,bottom:thin,right:thin};
  const wb=new ExcelJS.Workbook();wb.creator='SamMPurna';wb.created=new Date();
  sheets.forEach(s=>{
@@ -516,7 +517,7 @@ async function saveXlsx(name,sheets){
   if(lastData>hr)ws.autoFilter={from:{row:hr,column:1},to:{row:lastData,column:nc}};
   ws.pageSetup={orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:hr+':'+hr,paperSize:9};
   ws.headerFooter={oddFooter:'&LSamMPurna&C&A&RPage &P of &N'}});
- saveBlob(name,new Blob([await wb.xlsx.writeBuffer()],{type:XL_MIME}))}
+ const xb=new Blob([await wb.xlsx.writeBuffer()],{type:XL_MIME});return asBlob?xb:saveBlob(name,xb)}
 function dl(fmt){const k=$('dset').value,a=SETS[k][1](),tag=isState()?'state':S.user.district.toLowerCase().replace(/\W+/g,'_'),sl=s=>String(s).trim().replace(/[^\w]+/g,'_').replace(/^_+|_+$/g,''),sel=id=>{const e=$(id);return e&&e.value!==''?sl(e.selectedOptions[0].text):''},rng=($('from').value!==F0||$('to').value!==F1)?$('from').value+'_to_'+$('to').value:'',name=['field_visits',k,sel('dist')||tag,sel('bk'),sel('vt'),sel('lv'),sel('ds'),sel('tm'),rng,new Date().toISOString().slice(0,10)].filter(Boolean).join('_')+'.'+fmt;
   if(fmt==='csv')return saveBlob(name,new Blob([toCSV(a)],{type:'text/csv;charset=utf-8'}));
   return saveXlsx(name,[{n:SETS[k][0],a,title:'SamMPurna · '+({visits:'Field visits',matrix:'District / block matrix',monitors:'Monitors'})[k],sub:filtDesc(),freezeCols:k==='monitors'?2:0}])}
@@ -545,7 +546,9 @@ function distReport(){
  return saveXlsx(name,sh)}
 $('dRep').onclick=distReport;
 
-function blockReport(byDist){
+const bSlug=s=>String(s).trim().replace(/[^\w]+/g,'_').replace(/^_+|_+$/g,'');
+function bTail(){const sel=id=>{const e=$(id);return e&&e.value!==''?bSlug(e.selectedOptions[0].text):''},rng=($('from').value!==F0||$('to').value!==F1)?$('from').value+'_to_'+$('to').value:'',tag=isState()?'state':S.user.district.toLowerCase().replace(/\W+/g,'_');return[sel('dist')||tag,sel('vt'),sel('lv'),sel('ds'),sel('tm'),rng].filter(Boolean).join('_')}
+function blockCalc(){
  const MINPM=10,none=b=>L.blk[b]==='Unspecified'||L.blk[b]==='na',di=$('dist').value,f=$('from').value||F0,t=$('to').value||F1;
  const months=Math.max(1,(+t.slice(0,4)-+f.slice(0,4))*12+(+t.slice(5,7)-+f.slice(5,7))+1),MIN=MINPM*months,mlab=months+' month'+(months>1?'s':'');
  const allB={},vis={};R.forEach(r=>{const b=r[9];if(none(b))return;(allB[r[1]]||(allB[r[1]]=new Set())).add(b)});
@@ -556,14 +559,28 @@ function blockReport(byDist){
   dt.push([L.dist[d],bl.length,bl.length*MIN,done]);tbk+=bl.length;tmin+=bl.length*MIN;tdone+=done});
  blk.push(['TOTAL','',tmin,tdone]);dt.push(['TOTAL',tbk,tmin,tdone]);
  const note=[['Notes'],['Minimum visits = '+MINPM+' per block per month. The period is '+f+' to '+t+' = '+mlab+' (calendar months touched by the date range), so the minimum per block is '+MIN+'.'],['Visits done follow the filters currently selected in the app (dates, visit type, level, designation, team).'],['Blocks listed are all blocks that appear in any visit in the data for that district; a block that has never had a visit recorded cannot be listed. Visits with no block recorded are left out.']];
- const T='SamMPurna · ',SUB=filtDesc()+' · '+MINPM+' visits per block per month x '+mlab,dtS={n:'District totals',a:dt,w:[22,10,24,12],title:T+'District totals: minimum vs visits done',sub:SUB,tab:'FFF97316',freezeCols:1},ntS={n:'Notes',a:note,w:[100],kind:'notes',tab:'FF9CA3AF'};
- let sh;if(!byDist)sh=[{n:'Block-wise visits',a:blk,w:[22,28,24,12],title:T+'Block-wise visits per district',sub:SUB,freezeCols:1},dtS,ntS];
- else{const grp={},used={dtotals:1,notes:1};blk.slice(1,-1).forEach(r=>(grp[r[0]]||(grp[r[0]]=[])).push(r));
-  const per=Object.keys(grp).map((dn,ix)=>{let nm=dn.replace(/[\[\]:*?\/\\]/g,' ').trim().slice(0,31)||'District';if(used[nm.toLowerCase()])nm=nm.slice(0,27)+'_'+(ix+1);used[nm.toLowerCase()]=1;const rows=grp[dn],a=[['Block',H1,'Visits done']].concat(rows.map(r=>[r[1],r[2],r[3]]));a.push(['TOTAL',rows.reduce((s,r)=>s+r[2],0),rows.reduce((s,r)=>s+r[3],0)]);return{n:nm,a,w:[30,26,12],title:T+'Block-wise visits: '+dn,sub:SUB,tab:'FF6366F1',freezeCols:1}});
+ return{blk,dt,H1,note,T:'SamMPurna · ',SUB:filtDesc()+' · '+MINPM+' visits per block per month x '+mlab}}
+function bGroups(c){const g={};c.blk.slice(1,-1).forEach(r=>(g[r[0]]||(g[r[0]]=[])).push(r));return g}
+function bSheet(c,dn,rows){const a=[['Block',c.H1,'Visits done']].concat(rows.map(r=>[r[1],r[2],r[3]]));a.push(['TOTAL',rows.reduce((s,r)=>s+r[2],0),rows.reduce((s,r)=>s+r[3],0)]);return{a,w:[30,26,12],title:c.T+'Block-wise visits: '+dn,sub:c.SUB,freezeCols:1}}
+function blockReport(byDist){
+ const c=blockCalc(),T=c.T,SUB=c.SUB,dtS={n:'District totals',a:c.dt,w:[22,10,24,12],title:T+'District totals: minimum vs visits done',sub:SUB,tab:'FFF97316',freezeCols:1},ntS={n:'Notes',a:c.note,w:[100],kind:'notes',tab:'FF9CA3AF'};
+ let sh;if(!byDist)sh=[{n:'Block-wise visits',a:c.blk,w:[22,28,24,12],title:T+'Block-wise visits per district',sub:SUB,freezeCols:1},dtS,ntS];
+ else{const grp=bGroups(c),used={dtotals:1,notes:1};
+  const per=Object.keys(grp).map((dn,ix)=>{let nm=dn.replace(/[\[\]:*?\/\\]/g,' ').trim().slice(0,31)||'District';if(used[nm.toLowerCase()])nm=nm.slice(0,27)+'_'+(ix+1);used[nm.toLowerCase()]=1;return Object.assign({n:nm,tab:'FF6366F1'},bSheet(c,dn,grp[dn]))});
   sh=[dtS].concat(per,[ntS])}
- const tag=isState()?'state':S.user.district.toLowerCase().replace(/\W+/g,'_'),sl=s=>String(s).trim().replace(/[^\w]+/g,'_').replace(/^_+|_+$/g,''),sel=id=>{const e=$(id);return e&&e.value!==''?sl(e.selectedOptions[0].text):''},rng=($('from').value!==F0||$('to').value!==F1)?$('from').value+'_to_'+$('to').value:'';
- return saveXlsx(['block_wise_visits'+(byDist?'_by_district':''),sel('dist')||tag,sel('vt'),sel('lv'),sel('ds'),sel('tm'),rng,new Date().toISOString().slice(0,10)].filter(Boolean).join('_')+'.xlsx',sh)}
-$('bRep').onclick=()=>blockReport(false);$('bRepD').onclick=()=>blockReport(true);
+ return saveXlsx(['block_wise_visits'+(byDist?'_by_district':''),bTail(),new Date().toISOString().slice(0,10)].filter(Boolean).join('_')+'.xlsx',sh)}
+async function blockReportZip(){
+ if(!isState())return;
+ const c=blockCalc(),grp=bGroups(c),names=Object.keys(grp);
+ if(!names.length)return alert('No blocks to report for the current filters.');
+ if(!await loadJSZip())return alert('ZIP library could not load (needs internet once).');
+ toast('Building '+names.length+' district files…');
+ const zip=new JSZip(),stamp=new Date().toISOString().slice(0,10),rng=($('from').value!==F0||$('to').value!==F1)?$('from').value+'_to_'+$('to').value:'',used={};
+ for(const dn of names){let fn=['block_report',bSlug(dn),rng,stamp].filter(Boolean).join('_');if(used[fn])fn+='_'+names.indexOf(dn);used[fn]=1;fn+='.xlsx';
+  const blob=await saveXlsx(fn,[Object.assign({n:'Block-wise visits'},bSheet(c,dn,grp[dn])),{n:'Notes',a:c.note,w:[100],kind:'notes',tab:'FF9CA3AF'}],true);zip.file(fn,blob)}
+ const zb=await zip.generateAsync({type:'blob',compression:'DEFLATE'});
+ saveBlob(['block_reports_by_district',bTail(),stamp].filter(Boolean).join('_')+'.zip',zb);toast('Downloaded '+names.length+' district files in one ZIP')}
+$('bRep').onclick=()=>blockReport(false);$('bRepD').onclick=()=>blockReport(true);$('bRepZ').onclick=blockReportZip;
 
 
 /* ═════ ADMIN (State only): upload → cloud, users ═════ */
