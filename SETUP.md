@@ -88,3 +88,11 @@ After updating `Code.gs`: Deploy → Manage deployments → Edit → New version
 
 ## Styled Excel downloads
 All XLSX downloads (Filtered visits / Block matrix / Monitors, District report, Findings) are formatted: title banner with the active filters, coloured header row, banded rows, frozen header, filter dropdowns, Visited / Not visited colouring, red-to-green scale on % columns, bold TOTAL row and print-ready landscape pages. This uses ExcelJS, loaded from cdnjs the first time you export (cached for offline afterwards by the service worker). If it cannot load, the app falls back to the plain, unformatted XLSX. Exports over 5,000 rows keep the header, frozen row, filters and widths but skip per-row banding and borders so they stay fast on phones. CSV is plain text by nature and cannot carry formatting; it keeps the UTF-8 BOM so Excel shows names correctly.
+
+## Visit photos
+Photos are stored in a private Drive folder (`SamMPurna_FVM_Photos`, created automatically in the Drive of the account that owns the script) and shown under **Photos** in Records → View.
+1. Paste the new `Code.gs`. In the Apps Script editor run **photoAuth** once and approve the Drive permission. Then Deploy → Manage deployments → Edit → New version.
+2. Push the new `index.html` and `sw.js`.
+3. State login → **📷 Upload photos ZIP** (next to the CSV upload) → pick the export ZIP (its `media` folder). Photos are shrunk in the browser (max 1600 px, JPEG) and saved under their original file names, which are what the visit data's photo columns contain. Re-selecting a ZIP skips photos already uploaded.
+4. HEIC photos (iPhone format) can only be converted by browsers that can open them (Safari); elsewhere they are reported as failed.
+District users see photos only for their own district's visits (checked on the server).
