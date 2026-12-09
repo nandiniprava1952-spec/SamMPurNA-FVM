@@ -170,14 +170,9 @@ th,td{padding:8px 8px;font-size:12.5px}
 <label>Visit date from<input type="date" id="from"></label><label>Visit date to<input type="date" id="to"></label>
 <label id="distWrap">District<select id="dist"></select></label><label>Block<select id="bk"></select></label><label>Visit type<select id="vt"></select></label>
 <label>Level<select id="lv"></select></label><label>Designation<select id="ds"></select></label><label>Team<select id="tm"></select></label><button id="rs">Reset</button>
-<label class="up" id="phW" hidden>📷 Upload photos ZIP<input type="file" id="phF" accept=".zip,application/zip" hidden></label><label class="up" id="upW" hidden>⬆ Upload CSV / XLSX<input type="file" id="up" accept=".csv,.xlsx,.xls" hidden></label><label>Export<select id="dset"><option value="visits">Filtered visits</option><option value="matrix">Block matrix</option><option value="monitors">Monitors</option></select></label><button id="dcsv">⬇ CSV</button><button id="dxl">⬇ XLSX</button><button id="dRep" title="District-wise report: visited / not visited block names, visits, and expected visits (10 per designation) (XLSX)">⬇ District report</button><button id="bRep" title="Block-wise report: minimum visits (10 per month) vs visits done, for every block in each district (XLSX)">⬇ Block report</button><button id="bRepD" hidden title="Same block report, with a separate sheet for every district (XLSX)">⬇ Block report by district</button><button id="bRepZ" hidden title="One separate XLSX file for every district, delivered together as a single ZIP (State login only)">⬇ Block reports ZIP (file per district)</button></div>
+<label>Export<select id="dset"><option value="visits">Filtered visits</option><option value="matrix">Block matrix</option><option value="monitors">Monitors</option></select></label><button id="dcsv">⬇ CSV</button><button id="dxl">⬇ XLSX</button><button id="dRep" title="District-wise report: visited / not visited block names, visits, and expected visits (10 per designation) (XLSX)">⬇ District report</button><button id="bRep" title="Block-wise report: minimum visits (10 per month) vs visits done, for every block in each district (XLSX)">⬇ Block report</button><button id="bRepD" hidden title="Same block report, with a separate sheet for every district (XLSX)">⬇ Block report by district</button><button id="bRepZ" hidden title="One separate XLSX file for every district, delivered together as a single ZIP (State login only)">⬇ Block reports ZIP (file per district)</button></div>
 
-<div class="c" id="upP" hidden style="margin:10px 16px 0"><h2 style="margin-top:0">Upload visits</h2><span id="upInfo" class="mut"></span>
-  <div class="row"><button class="btn p" id="upApp" disabled>Add new rows (skip duplicates)</button><button class="btn" id="upRep" disabled>Replace all cloud data</button><button class="btn" id="upX">Close</button></div>
-  <div class="bar"><i id="barI"></i></div><div class="mut" id="prog" style="margin-top:4px"></div></div>
 
-<div class="c" id="phP" hidden style="margin:10px 16px 0"><h2 style="margin-top:0">Upload photos</h2><span id="phInfo" class="mut"></span>
-  <div class="bar"><i id="phBar"></i></div><div class="row"><button class="btn" id="phX">Close</button></div></div>
 
 <div class="v on" id="v1"><div class="k" id="kpi"></div>
 <div class="c"><h2>Visits per day</h2><div class="ch"><canvas id="c1"></canvas></div></div>
@@ -199,7 +194,14 @@ th,td{padding:8px 8px;font-size:12.5px}
 <div class="v" id="v4">
   <div class="c"><h2>Cloud data</h2><div id="cloudInfo" class="mut"></div><div id="odkInfo" class="mut" style="margin-top:6px"></div>
     <div class="row"><button class="btn" id="fsync">Force full re-download</button></div>
-    <div class="mut">To add data, use <b>⬆ Upload CSV / XLSX</b> under Filters. New uploads are added and duplicates are skipped.</div></div>
+    <div class="row"><label class="up" id="upW" hidden>⬆ Upload CSV / XLSX<input type="file" id="up" accept=".csv,.xlsx,.xls" hidden></label><label class="up" id="phW" hidden>📷 Upload photos ZIP<input type="file" id="phF" accept=".zip,application/zip" hidden></label></div>
+    <div class="mut">New CSV / XLSX uploads are added and duplicates are skipped. The photos ZIP is the export's <b>media</b> folder; photos already uploaded are skipped.</div>
+    <div class="c" id="upP" hidden style="margin:10px 0 0"><h2 style="margin-top:0">Upload visits</h2><span id="upInfo" class="mut"></span>
+  <div class="row"><button class="btn p" id="upApp" disabled>Add new rows (skip duplicates)</button><button class="btn" id="upRep" disabled>Replace all cloud data</button><button class="btn" id="upX">Close</button></div>
+  <div class="bar"><i id="barI"></i></div><div class="mut" id="prog" style="margin-top:4px"></div></div>
+<div class="c" id="phP" hidden style="margin:10px 0 0"><h2 style="margin-top:0">Upload photos</h2><span id="phInfo" class="mut"></span>
+  <div class="bar"><i id="phBar"></i></div><div class="row"><button class="btn" id="phX">Close</button></div></div>
+</div>
   <div class="c"><h2>Users</h2><div class="w" style="max-height:260px"><table id="ut"></table></div>
     <div id="uForm" hidden><h2 id="uFT" style="margin-top:14px">Edit user</h2>
     <div class="fm">

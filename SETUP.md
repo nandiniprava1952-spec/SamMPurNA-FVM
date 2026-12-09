@@ -96,3 +96,5 @@ Photos are stored in a private Drive folder (`SamMPurna_FVM_Photos`, created aut
 3. State login → **📷 Upload photos ZIP** (next to the CSV upload) → pick the export ZIP (its `media` folder). Photos are shrunk in the browser (max 1600 px, JPEG) and saved under their original file names, which are what the visit data's photo columns contain. Re-selecting a ZIP skips photos already uploaded.
 4. HEIC photos (iPhone format) can only be converted by browsers that can open them (Safari); elsewhere they are reported as failed.
 District users see photos only for their own district's visits (checked on the server).
+
+Note: **⬆ Upload CSV / XLSX** and **📷 Upload photos ZIP** now live in the **Admin** tab (Cloud data card), which only State users see.
