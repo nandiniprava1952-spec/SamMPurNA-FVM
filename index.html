@@ -329,18 +329,20 @@ function render(){if(!S)return;
   const x0=81.3,y0=17.7,sc=Math.min(w/6.3,h/5.25),ox=(w-6.3*sc)/2;g.fillStyle='#fb923c';g.globalAlpha=.35;
   rows.forEach(r=>{if(r[7]){g.beginPath();g.arc(ox+(r[8]/100-x0)*sc,h-(r[7]/100-y0)*sc,2.2,0,6.3);g.fill()}});
   /* matrix: State = district → block drill-down; District = flat block list */
-  const M={};rows.forEach(r=>{const d=M[r[1]]||(M[r[1]]={v:0,m:new Set(),b:{}});const k=r[9],B=d.b[k]||(d.b[k]={v:0,m:new Set(),bl:0,dl:0,tm:0,g:0});
+  const M={},nB=()=>({v:0,m:new Set(),bl:0,dl:0,tm:0,g:0}),noB=b=>L.blk[b]==='Unspecified'||L.blk[b]==='na';
+  R.forEach(r=>{if((di!==''&&r[1]!=di)||(bk!==''&&r[9]!=bk)||noB(r[9]))return;const d=M[r[1]]||(M[r[1]]={v:0,m:new Set(),b:{}});d.b[r[9]]||(d.b[r[9]]=nB())});   /* every block in the data is listed, even with 0 visits under the current filters */
+  rows.forEach(r=>{const d=M[r[1]]||(M[r[1]]={v:0,m:new Set(),b:{}});const k=r[9],B=d.b[k]||(d.b[k]=nB());
    [d,B].forEach(o=>{o.v++;PRS(r).forEach(x=>o.m.add(x))});const lvn=L.level[r[3]];if(lvn==='block')B.bl++;if(lvn==='district')B.dl++;if(L.team[r[5]]!=='individual')B.tm++;if(r[7])B.g++});
   const S_=(o,f)=>Object.values(o.b).reduce((s,b)=>s+b[f],0);const z=v=>`<td class="n ${v?'':'z'}">${v}</td>`;
   $('mxT').textContent=st?'Field Visit Matrix — District / Block':'Field Visit Matrix — '+S.user.district+' blocks';
-  $('mxP').textContent=st?'Tap a district to expand its blocks. Totals follow the filters above.':'Totals follow the filters above.';
+  $('mxP').textContent=st?'Tap a district to expand its blocks. Counts follow the filters above; blocks with no matching visits show 0.':'Counts follow the filters above; blocks with no matching visits show 0.';
   const first=st?'District / Block':'Block';
   let h2=`<tr><th>${first}</th><th class="n">Visits</th><th class="n">Monitors</th><th class="n">Block-level</th><th class="n">District-level</th><th class="n">Team visits</th><th class="n">Geo-tagged %</th></tr>`,tot=[0,0,0,0,0];
   mxA=[['District','Block','Visits','Monitors','Block-level','District-level','Team visits','Geo-tagged %']];
   Object.keys(M).sort((x,y)=>M[y].v-M[x].v).forEach(di_=>{const d=M[di_],dn=L.dist[di_],bl=S_(d,'bl'),dl=S_(d,'dl'),tm=S_(d,'tm'),gg=S_(d,'g');tot[0]+=d.v;tot[1]+=bl;tot[2]+=dl;tot[3]+=tm;tot[4]+=gg;
-   if(st){h2+=`<tr class="d${open_.has(di_)?' open':''}" data-d="${di_}"><td><span class="car">▶</span>${esc(dn)}</td>${z(d.v)}${z(d.m.size)}${z(bl)}${z(dl)}${z(tm)}${z(Math.round(100*gg/d.v))}</tr>`}
-   mxA.push([dn,'',d.v,d.m.size,bl,dl,tm,Math.round(100*gg/d.v)]);
-   Object.keys(d.b).sort((x,y)=>d.b[y].v-d.b[x].v).forEach(k=>{const B=d.b[k];h2+=`<tr class="b${st?(open_.has(di_)?' show':''):' flat'}" data-p="${di_}"><td>${esc(L.blk[k])}</td>${z(B.v)}${z(B.m.size)}${z(B.bl)}${z(B.dl)}${z(B.tm)}${z(Math.round(100*B.g/B.v))}</tr>`;mxA.push([dn,L.blk[k],B.v,B.m.size,B.bl,B.dl,B.tm,Math.round(100*B.g/B.v)])})});
+   if(st){h2+=`<tr class="d${open_.has(di_)?' open':''}" data-d="${di_}"><td><span class="car">▶</span>${esc(dn)}</td>${z(d.v)}${z(d.m.size)}${z(bl)}${z(dl)}${z(tm)}${z(d.v?Math.round(100*gg/d.v):0)}</tr>`}
+   mxA.push([dn,'',d.v,d.m.size,bl,dl,tm,d.v?Math.round(100*gg/d.v):0]);
+   Object.keys(d.b).sort((x,y)=>d.b[y].v-d.b[x].v).forEach(k=>{const B=d.b[k];h2+=`<tr class="b${st?(open_.has(di_)?' show':''):' flat'}" data-p="${di_}"><td>${esc(L.blk[k])}</td>${z(B.v)}${z(B.m.size)}${z(B.bl)}${z(B.dl)}${z(B.tm)}${z(B.v?Math.round(100*B.g/B.v):0)}</tr>`;mxA.push([dn,L.blk[k],B.v,B.m.size,B.bl,B.dl,B.tm,B.v?Math.round(100*B.g/B.v):0])})});
   h2+=`<tr class="t"><td>Total</td><td class="n">${tot[0]}</td><td class="n">${mons.size}</td><td class="n">${tot[1]}</td><td class="n">${tot[2]}</td><td class="n">${tot[3]}</td><td class="n">${tot[0]?Math.round(100*tot[4]/tot[0]):0}</td></tr>`;$('mx').innerHTML=h2;
   $('mx').querySelectorAll('.d').forEach(e=>e.onclick=()=>{const k=e.dataset.d;open_.has(k)?open_.delete(k):open_.add(k);e.classList.toggle('open');$('mx').querySelectorAll(`[data-p="${k}"]`).forEach(b=>b.classList.toggle('show'))});
   renderSummary(rows);renderRecords(rows);const mC={},mLead={},mLast={},mPl={};rows.forEach(r=>{const d=L.date[r[0]]||'';PRS(r).forEach((p,i)=>{mC[p]=(mC[p]||0)+1;if(!i)mLead[p]=(mLead[p]||0)+1;if(d>(mLast[p]||'')){mLast[p]=d;mPl[p]=[L.dist[r[1]],L.blk[r[9]]]}})});const mAll=Object.keys(mC).map(p=>[p,mC[p]]).sort((a,b)=>b[1]-a[1]);const ago=d=>{if(!d)return'—';const k=Math.floor((Date.now()-new Date(d+'T00:00:00').getTime())/864e5);return k<=0?'today':k===1?'1 day ago':k+' days ago'};
