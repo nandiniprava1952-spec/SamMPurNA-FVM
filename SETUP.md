@@ -111,3 +111,16 @@ Big CSV uploads were slow because every row's full details were sent and stored 
 Older rows (plain JSON) keep working; new rows are stored as `z2:…` in the Extra column. If the new app is used against an old backend it falls back to the standard (slower) upload by itself.
 
 **Stall protection (v66):** every upload request now has a 150-second timeout and is retried automatically (4 tries) on timeouts, network drops and Google "busy" replies. Batches are written to fixed positions, so a retry can never create duplicate rows, and the final merge refuses to run if the number of rows that arrived differs from the number sent. The screen is kept awake during an upload where the browser allows it.
+
+**ODK sync troubleshooting:** if Admin shows "Could not reach the ODK server … Address unavailable", open Apps Script, select the function `odkDiagnose`, press Run, then View → Logs. It tells you whether the server is down, its DNS/certificate is broken, or its firewall blocks Google, or whether it is actually fine and the failure was temporary. The sync keeps its position, so nothing is lost and it catches up automatically.
+
+---
+## Update v68 — designation field rebuilt (from the XLSForm)
+
+The form (`field_visit_tool.xlsx`) takes `designation1` from `designation1.csv` and opens a free-text box (`other_desig1`) when "other" is picked. The app used to show only the code, so ~18% of visits were just "other". Now (in the app **and** in the backend ODK sync):
+
+1. The form's own choice is shown with a readable name (e.g. `Block_Programme_Manager` → *Block Programme Manager*; spelling duplicates such as *Block Account(s) Manager*, *MO AYUSH / Medical Officers AYUSH* are merged).
+2. If "other" was picked, the typed text is standardised (CHO, MPHS, MPHS (F), MPHW (M)/(F), PHEO, STLS, Superintendent, ADPHO, DPHO …).
+3. Anything not recognised (place names, "VHSND", etc.) stays **Other**. The original text is still in the visit's full details.
+
+The rules are the `DZ_FIX` (code → name) and `DZ_RULES` (free text → name) tables in `index.html` and `backend/Code.gs`; edit them in both places to rename or merge a designation. Visits already stored in the cloud keep their old label until re-uploaded with **Replace all**.
