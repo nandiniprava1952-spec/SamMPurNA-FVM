@@ -98,3 +98,16 @@ Photos are stored in a private Drive folder (`SamMPurna_FVM_Photos`, created aut
 District users see photos only for their own district's visits (checked on the server).
 
 Note: **⬆ Upload CSV / XLSX** and **📷 Upload photos ZIP** now live in the **Admin** tab (Cloud data card), which only State users see.
+
+---
+## Update v66 — compact, self-healing uploads (redeploy the backend!)
+
+Big CSV uploads were slow because every row's full details were sent and stored as ~3.5 KB of JSON. Uploads now compress them (about 4× smaller: ~162 MB → ~44 MB for 48k rows, ~58 batches instead of ~378).
+
+1. **Apps Script:** replace the code with `backend/Code.gs` from this package → **Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy** (keep the same web-app URL).
+2. **App:** publish `index.html` and `sw.js` (service worker `smp-fvm-v66`); reopen the app so it updates.
+3. Upload as usual. A new **Keys** sheet appears automatically — it lists the field names used by compressed rows. **Do not edit, sort or delete it.**
+
+Older rows (plain JSON) keep working; new rows are stored as `z2:…` in the Extra column. If the new app is used against an old backend it falls back to the standard (slower) upload by itself.
+
+**Stall protection (v66):** every upload request now has a 150-second timeout and is retried automatically (4 tries) on timeouts, network drops and Google "busy" replies. Batches are written to fixed positions, so a retry can never create duplicate rows, and the final merge refuses to run if the number of rows that arrived differs from the number sent. The screen is kept awake during an upload where the browser allows it.

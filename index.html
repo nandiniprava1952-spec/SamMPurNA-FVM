@@ -257,6 +257,19 @@ async function api(action,extra){
   if(!j.ok&&j.code==='AUTH'&&S){await logout();$('lgErr').textContent=j.error||'Please sign in again.';throw new Error(j.error)}
   if(!j.ok)throw new Error(j.error||'Request failed');return j}
 const netErr=e=>e instanceof TypeError||!navigator.onLine;
+/* Upload requests: 150 s timeout, automatic retries (4 tries, waiting 4 s / 12 s / 30 s) for timeouts, network drops and Google "busy" replies. */
+async function apiRetry(action,extra,note){const wait=[0,4000,12000,30000];let last;
+  for(let i=0;i<wait.length;i++){
+    if(wait[i]){if(note)note('Slow or busy — retrying ('+i+'/'+(wait.length-1)+') …');await new Promise(r=>setTimeout(r,wait[i]))}
+    const ac=new AbortController(),t=setTimeout(()=>ac.abort(),150000);
+    try{const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action,token:S&&S.token},extra||{})),signal:ac.signal});
+      const tx=await r.text();let j;try{j=JSON.parse(tx)}catch(e){last=new Error('Google returned a busy/over-quota page');continue}
+      if(!j.ok&&j.code==='AUTH'&&S){await logout();$('lgErr').textContent=j.error||'Please sign in again.';const er=new Error(j.error);er.fatal=true;throw er}
+      if(!j.ok){const er=new Error(j.error||'Request failed');if(/lock|busy|too many times|maximum execution|timed out|try again later|service/i.test(j.error||'')){last=er;continue}er.fatal=true;throw er}
+      return j}
+    catch(e){if(e.fatal)throw e;if(e.name==='AbortError')last=new Error('no response from Google for 150 s');else if(netErr(e))last=new Error('network problem ('+e.message+')');else throw e}
+    finally{clearTimeout(t)}}
+  throw new Error('Upload stopped: '+(last&&last.message||'no response')+'. Nothing was changed in the live data — keep the file and press Upload again.')}
 
 /* ═════ login / logout ═════ */
 (function(){const s=$('lu'),w=$('luoW'),tg=()=>{w.style.display=s.value==='__other'?'grid':'none'};try{const v=localStorage.getItem('smp_lu');if(v&&[...s.options].some(o=>o.value===v))s.value=v}catch(e){}tg();s.addEventListener('change',()=>{tg();try{localStorage.setItem('smp_lu',s.value)}catch(e){}})})();
@@ -625,14 +638,30 @@ $('up').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f||!isState
     staged=p.T;$('upInfo').textContent=`${f.name}: ${p.T.length.toLocaleString()} valid rows · rows already in the cloud will be skipped`+(p.skip?` · ${p.skip.toLocaleString()} skipped (no valid date)`:'')+(bareHit?' · note: this export has no group names, so report sections are grouped under General. Re-export with group names kept for the full layout.':'');$('upRep').disabled=$('upApp').disabled=false},30)};
   if(/\.csv$/i.test(f.name)){const recs=[];bareHit=0;Papa.parse(f,{header:true,skipEmptyLines:true,transformHeader:mkHdr(),chunk:r=>r.data.forEach(x=>recs.push(prune(x))),complete:()=>done(recs),error:err=>{$('upInfo').textContent='Could not read CSV: '+err}})}
   else{const fr=new FileReader();fr.onload=()=>{try{const wb=XLSX.read(fr.result,{type:'array',cellDates:true});bareHit=0;const hd=mkHdr();let rows0=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});if(rows0.length){const mp={};Object.keys(rows0[0]).forEach(k=>mp[k]=hd(k));rows0=rows0.map(o=>{const n={};for(const k in o)n[mp[k]||k]=o[k];return n})}done(rows0.map(prune))}catch(x){$('upInfo').textContent='Could not read file: '+x.message}};fr.readAsArrayBuffer(f)}};
+/* Compact upload: each row's details become 'z2:'+base64(gzip(JSON with numeric field ids)); the id list lives in the cloud 'Keys' sheet. Older rows stay readable. */
+const b64=u8=>{let t='';for(let i=0;i<u8.length;i+=0x8000)t+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(t)};
+const gz=async s=>b64(new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()));
+async function zrow(r,idx,add){const x=r[10];if(!x||x.charAt(0)!=='{')return r;let o;try{o=JSON.parse(x)}catch(e){return r}
+  const enc={};for(const k in o){let id=idx.get(k);if(id===undefined){id=idx.size;idx.set(k,id);add.push(k)}enc[id]=o[k]}
+  const n=r.slice();n[10]='z2:'+await gz(JSON.stringify(enc));return n}
 async function push(mode){if(!staged)return;
   if(mode==='replace'&&!confirm('Replace ALL cloud data with these '+staged.length.toLocaleString()+' rows? District users will see the new data on their next sync.'))return;
   $('upRep').disabled=$('upApp').disabled=true;const bar=$('barI');
-  try{const batches=[];{let c=[],sz=0;for(const r of staged){const s=(r[10]?String(r[10]).length:0)+150;if(c.length&&(sz+s>450000||c.length>=600)){batches.push(c);c=[];sz=0}c.push(r);sz+=s}if(c.length)batches.push(c)}
-    let done=0,nx=1,fail=false;const tick=n=>{done+=n;$('prog').textContent=`Uploading ${done.toLocaleString()} / ${staged.length.toLocaleString()} …`;bar.style.width=(90*done/staged.length)+'%'};
-    await api('stage',{rows:batches[0],reset:true});tick(batches[0].length);
-    await Promise.all([0,1].map(async()=>{while(!fail&&nx<batches.length){const b=batches[nx++];try{await api('stage',{rows:b,reset:false})}catch(e){fail=true;throw e}tick(b.length)}}));
-    $('prog').textContent='Merging into the cloud sheet …';const j=await api('commit',{mode});bar.style.width='100%';
+  try{let rows=staged,keyBase=null,newKeys=[];
+    if(typeof CompressionStream!=='undefined'&&typeof Blob!=='undefined'&&Blob.prototype.stream){
+      try{$('prog').textContent='Preparing a compact upload …';const kj=await api('keys'),idx=new Map(kj.keys.map((k,i)=>[k,i]));
+        const out=new Array(staged.length);keyBase=kj.keys.length;
+        for(let i=0;i<staged.length;i+=300){await Promise.all(staged.slice(i,i+300).map(async(r,j)=>{out[i+j]=await zrow(r,idx,newKeys)}));$('prog').textContent='Compressing '+Math.min(i+300,staged.length).toLocaleString()+' / '+staged.length.toLocaleString()+' …'}
+        rows=out}
+      catch(e){rows=staged;keyBase=null;newKeys=[];$('prog').textContent='Compact upload not available ('+e.message+') — sending in the standard format …'}}
+    const batches=[];{let c=[],sz=0;for(const r of rows){const s=(r[10]?String(r[10]).length:0)+150;if(c.length&&(sz+s>900000||c.length>=1000)){batches.push(c);c=[];sz=0}c.push(r);sz+=s}if(c.length)batches.push(c)}
+    let done=0,nx=1,fail=false;const tick=n=>{done+=n;$('prog').textContent=`Uploading ${done.toLocaleString()} / ${staged.length.toLocaleString()} rows …`;bar.style.width=(90*done/staged.length)+'%'};
+    let wl=null;try{wl=navigator.wakeLock?await navigator.wakeLock.request('screen'):null}catch(e){}
+    const offs=[];{let o=2;for(const b of batches){offs.push(o);o+=b.length}}
+    const note=m=>{$('prog').textContent=m},rel=()=>{try{wl&&wl.release()}catch(e){}};
+    try{await apiRetry('stage',Object.assign({rows:batches[0],reset:true,at:2},keyBase==null?{}:{keyBase,newKeys}),note);tick(batches[0].length);
+    await Promise.all([0,1].map(async()=>{while(!fail&&nx<batches.length){const k=nx++,b=batches[k];try{await apiRetry('stage',{rows:b,reset:false,at:offs[k]},note)}catch(e){fail=true;throw e}tick(b.length)}}))}catch(e){rel();throw e}
+    $('prog').textContent='Merging into the cloud sheet …';let j;try{j=await api('commit',{mode,expect:rows.length})}finally{rel()}bar.style.width='100%';
     $('prog').textContent=`Done: ${j.added.toLocaleString()} rows added`+(j.skipped?`, ${j.skipped.toLocaleString()} duplicates skipped`:'')+(j.filled?`, full details filled for ${j.filled.toLocaleString()} existing rows`:'')+(j.filledMembers?`, team members filled for ${j.filledMembers.toLocaleString()} existing rows`:'')+` · cloud now holds ${j.total.toLocaleString()} rows.`;staged=null;$('upInfo').textContent='';await sync(true)}
   catch(x){$('prog').textContent='Upload failed: '+x.message+' — nothing was changed in the live data unless the merge step had started.';$('upRep').disabled=$('upApp').disabled=false}}
 $('upRep').onclick=()=>push('replace');$('upX').onclick=()=>{$('upP').hidden=true;staged=null};$('upApp').onclick=()=>push('append');$('fsync').onclick=()=>sync(true);
