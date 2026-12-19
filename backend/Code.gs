@@ -23,8 +23,8 @@ const CONFIG = {
   LOCK_MINUTES: 10,
   HASH_ROUNDS: 200
 };
-const SH = { visits: 'Visits', staging: 'Staging', users: 'Users', log: 'Log' };
-const VISIT_HEAD = ['Date', 'District', 'Block', 'VisitType', 'Level', 'Designation', 'Team', 'Monitor', 'Lat100', 'Lon100', 'Extra', 'Members'];   // Extra = JSON of every other CSV column (shown in Records → View)
+const SH = { visits: 'Visits', staging: 'Staging', users: 'Users', log: 'Log', keys: 'Keys' };
+const VISIT_HEAD = ['Date', 'District', 'Block', 'VisitType', 'Level', 'Designation', 'Team', 'Monitor', 'Lat100', 'Lon100', 'Extra', 'Members'];   // Extra = every other CSV column (shown in Records → View): plain JSON (older rows) or 'z2:' + base64(gzip(JSON with numeric keys from the Keys sheet))
 const USER_HEAD = ['username', 'name', 'role', 'district', 'salt', 'hash', 'active', 'mustChange', 'tokenVer', 'created', 'lastLogin'];
 const ROLES = ['state', 'district'];
 
@@ -52,6 +52,7 @@ function doPost(e) {
     switch (q.action) {
       case 'login': return out_(login_(q));
       case 'data': return out_(data_(auth_(q), q));
+      case 'keys': need_(auth_(q), 'state'); return out_({ ok: true, keys: keysGet_() });
       case 'stage': return out_(stage_(need_(auth_(q), 'state'), q));
       case 'commit': return out_(commit_(need_(auth_(q), 'state'), q));
       case 'users': return out_(listUsers_(need_(auth_(q), 'state')));
@@ -89,6 +90,33 @@ function sheet_(name, head) {
     s.getRange(2, head.length, Math.max(1, s.getMaxRows() - 1), 1).setNumberFormat('@');
   }
   return s;
+}
+/* ───────────── compact storage of the Extra column ─────────────
+ * Uploads store each row's details as 'z2:' + base64(gzip(JSON)), with field names replaced by their row number in the Keys sheet
+ * (append-only, so old rows always decode). Rows stored earlier as plain JSON ('{...') keep working unchanged. */
+const KEYS_CACHE = 'KEYS_V1';
+function keysGet_() {
+  const c = CacheService.getScriptCache(), h = c.get(KEYS_CACHE);
+  if (h) { try { return JSON.parse(h); } catch (e) { } }
+  const sh = sheet_(SH.keys, ['Key']), n = sh.getLastRow() - 1;
+  const k = n > 0 ? sh.getRange(2, 1, n, 1).getValues().map(function (r) { return String(r[0]); }) : [];
+  try { c.put(KEYS_CACHE, JSON.stringify(k), 21600); } catch (e) { }
+  return k;
+}
+function keysAdd_(base, add) {          // called inside the script lock
+  const sh = sheet_(SH.keys, ['Key']), cur = Math.max(0, sh.getLastRow() - 1), n = (add || []).length;
+  if (n && cur === base + n && sh.getRange(base + 2, 1, n, 1).getValues().every(function (r, i) { return String(r[0]) === String(add[i]).slice(0, 200); })) return;   // this very call already succeeded (a retry)
+  if (cur !== base) throw fail_('The field list changed while preparing this upload (another upload ran). Please upload again.');
+  const rows = (add || []).map(function (k) { return [String(k).slice(0, 200)]; });
+  if (rows.length) { writeRows_(sh, cur + 2, rows); CacheService.getScriptCache().remove(KEYS_CACHE); }
+}
+function unx_(v) {                      // stored Extra cell -> object (or null)
+  const s = String(v == null ? '' : v); if (!s) return null;
+  if (s.charAt(0) === '{') return JSON.parse(s);
+  if (s.slice(0, 3) !== 'z2:') return null;
+  const o = JSON.parse(Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(s.slice(3)), 'application/x-gzip')).getDataAsString()), k = keysGet_(), x = {};
+  Object.keys(o).forEach(function (i) { if (k[i] !== undefined) x[k[i]] = o[i]; });
+  return x;
 }
 function writeRows_(sh, startRow, rows) {
   if (!rows.length) return;
@@ -175,7 +203,7 @@ function detail_(u, q) {
   const r = sh.getRange(row, 1, 1, VISIT_HEAD.length).getValues()[0];
   if (u.role === 'district' && !inDist_(u, r[1])) throw fail_('Not allowed for your role.');
   if (q.chk && String(r[0]) + '|' + String(r[7]) !== String(q.chk)) throw fail_('The data changed. Sync and try again.');
-  let x = null; try { x = r[10] ? JSON.parse(r[10]) : null; } catch (e) { }
+  let x = null; try { x = unx_(r[10]); } catch (e) { }
   return { ok: true, extra: x };
 }
 function details_(u, q) {            // batch lookup (<=150 rows) used by Records → Findings export
@@ -188,7 +216,7 @@ function details_(u, q) {            // batch lookup (<=150 rows) used by Record
     for (let k = i; k <= j; k++) {
       const r = vals[rows[k] - a];
       if (u.role === 'district' && !inDist_(u, r[1])) continue;
-      let x = null; try { x = r[10] ? JSON.parse(r[10]) : null; } catch (e) { }
+      let x = null; try { x = unx_(r[10]); } catch (e) { }
       items.push({ row: rows[k], extra: x });
     }
     i = j + 1;
@@ -209,12 +237,13 @@ function data_(u, q) {
   try { if (!u.lastLogin || Date.now() - new Date(u.lastLogin).getTime() > 3600000) { u.lastLogin = new Date().toISOString(); writeUser_(u); } } catch (e) {}
   const P = PropertiesService.getScriptProperties(), ver = P.getProperty('DATA_VER'), at = P.getProperty('DATA_AT');
   const total = Math.max(0, sheet_(SH.visits, VISIT_HEAD).getLastRow() - 1);
-  const TAG = '~d3';                                  // bump when the shape of L changes, so devices holding an older cached copy refetch once
+  const TAG = '~d4';                                  // bump when the shape of L changes, so devices holding an older cached copy refetch once
   if (q.ver && q.ver === ver + TAG) return { ok: true, unchanged: true, ver: ver + TAG, at: at, total: total, user: pub_(u) };
   const vsh = sheet_(SH.visits, VISIT_HEAD);
   let rows = readRows_(vsh, 10).map(function (r, i) { r[10] = i + 2; return r; });
   const mem = vsh.getLastRow() > 1 ? vsh.getRange(2, 12, vsh.getLastRow() - 1, 1).getValues() : [];   // other team members: names joined with |
   rows.forEach(function (r) { r[11] = mem[r[10] - 2] ? String(mem[r[10] - 2][0] || '') : ''; if (r[11].charAt(0) === '{') r[11] = ''; });   // ignore stray JSON that an older version could write here   // r[10] = sheet row, used by the Records → View lookup
+  rows.forEach(function (r) { if (/^BPHO\s*\(\s*Medical\s*Supervisor\s*\)$/i.test(String(r[5]).trim())) r[5] = 'BPHO'; });   // rows saved earlier as "BPHO (Medical Supervisor)" now show under the single designation BPHO
   const allDesig = {}; rows.forEach(function (r) { allDesig[String(r[5])] = 1; });   // every designation in the data, so district logins see the full list (designations are not sensitive)
   if (u.role === 'district') {                       // server-side scoping — the whole point of the login
     const main = distMain_(u);
@@ -246,9 +275,15 @@ function clean_(r) {
 function stage_(u, q) {
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
+    if (q.keyBase != null) keysAdd_(Number(q.keyBase) || 0, q.newKeys);
     const sh = sheet_(SH.staging, VISIT_HEAD);
     if (q.reset && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, VISIT_HEAD.length).clearContent();
     const rows = (q.rows || []).map(clean_).filter(Boolean);
+    if (q.at != null) {   // fixed position: a retried batch overwrites itself instead of being added twice
+      if (rows.length !== (q.rows || []).length) throw fail_('A row in this upload batch was not valid. Check the CSV dates and try again.');
+      writeRows_(sh, Math.max(Number(q.at) || 2, 2), rows);
+      return { ok: true, staged: rows.length };
+    }
     writeRows_(sh, Math.max(sh.getLastRow() + 1, 2), rows);
     return { ok: true, staged: rows.length };
   } finally { lock.releaseLock(); }
@@ -258,6 +293,7 @@ function commit_(u, q) {
   try {
     const st = sheet_(SH.staging, VISIT_HEAD), vs = sheet_(SH.visits, VISIT_HEAD);
     const NC = VISIT_HEAD.length, staged = readRows_(st, NC); if (!staged.length) throw fail_('Nothing staged.');
+    if (q.expect != null && staged.length !== Number(q.expect)) throw fail_('The upload is incomplete (' + staged.length + ' of ' + Number(q.expect) + ' rows arrived). Nothing was changed — please upload again.');
     let toWrite, added, skipped = 0, filled = 0, filledM = 0;
     if (q.mode === 'append') {
       // Each row already in the sheet cancels one identical uploaded row, so re-uploading a file adds nothing,
@@ -370,9 +406,38 @@ function bulkDistricts_(me, q) {
 const ODK_MAP = {
   date: ['visit_detail-cdate', 'Date'], d1: ['monitor-district1'], d2: ['visit_detail-district2', 'District'],
   blk: ['visit_detail-block2', 'Block'], b1: ['monitor-block1'], vtype: ['visit_detail-visit_type', 'Visit type'],
-  level: ['monitor-level', 'Level'], desig: ['monitor-designation1', 'Designation'], team: ['visit-visit_team', 'Team'],
+  level: ['monitor-level', 'Level'], desig: ['monitor-designation1', 'Designation'], od: ['monitor-other_desig1', 'other_desig1'], team: ['visit-visit_team', 'Team'],
   name: ['monitor-name1', 'Monitor'], lat: ['visit_detail-geo_location-Latitude', 'Latitude'], lon: ['visit_detail-geo_location-Longitude', 'Longitude']
 };
+/* ── Designation rebuild: form code (designation1) + the free text typed when "other" was chosen (other_desig1) ── */
+const DZ_FIX={mphs:'MPHS',sector_mo:'Sector MO',PHEO:'PHEO',BPHO:'BPHO',STS:'STS',STLS:'STLS',UDM:'UDM',CPM:'CPM',CDM:'CDM',CAM:'CAM',DMET:'DMET',AMNCD:'AMNCD',ADMPHO:'ADMPHO',CDMPHO:'CDMPHO',RVCCM:'RVCCM',MD_NHM:'MD NHM',Spl_secy_ph:'Special Secretary (Public Health)',
+ APMUH:'APM UH',APMUHCity:'APM UH',ANMUH:'ANM UH',ANM_MHU:'ANM MHU',ANM_RBSK:'ANM RBSK',BPHO_med_sup:'BPHO',
+ MO_AYUSH:'MO AYUSH',Medical_Officers_AYUSH:'MO AYUSH',MO_AYUSH_MHU:'MO AYUSH (MHU)',Medical_OfficerAYUSH_MHU:'MO AYUSH (MHU)',MO_AYUSH_RBSK:'MO AYUSH (RBSK)',Medical_Officers_AYUSH_RBSK:'MO AYUSH (RBSK)',
+ Block_Account_Manager:'Block Accounts Manager',Block_Accounts_Manager:'Block Accounts Manager',Assistant_Engineer:'Asst Engineer',Asst_Engineer:'Asst Engineer',Assistant_Manager:'Asst Manager',
+ Asst_ManagerLA_IS:'Asst Manager (LA & IS)',Asst_ManagerQA:'Asst Manager (QA)',Asst_Manager_CP:'Asst Manager (CP)',Asst_Manager_RBSKRKSK:'Asst Manager (RBSK/RKSK)',Asst_Manager_IEC_BCC_Training:'Asst Manager (IEC/BCC & Training)',
+ Deputy_ManagerRCH:'Deputy Manager (RCH)',Public_health_managerUH:'Public Health Manager (UH)',Data_assistant_cum_accountantUH:'Data Assistant cum Accountant (UH)',
+ Programme_AssistantUHCity:'Programme Assistant (UH/City)',Programme_Assistant_City:'Programme Assistant (UH/City)',Sr_MODRTB_CentreRNTCP:'Sr MO (DR-TB Centre, RNTCP)',
+ SSMTCKBKNVBDCP:'SSMTC (NVBDCP)',SSMTCNVBDCP:'SSMTC (NVBDCP)',STLSKBKRNTCP:'STLS',Medical_OfficerMBBS:'Medical Officer (MBBS)',Medical_OfficerDTC:'Medical Officer (DTC)',Medical_OfficerUPHC:'Medical Officer (UPHC)',
+ Computer_operator_ICAImmunization:'Computer Operator (Immunization)',Computer_operator_DEO_Sickle_Cell:'Computer Operator / DEO (Sickle Cell)',ConsultantAyush:'Consultant AYUSH',ConsultantMH:'Consultant MH',Consultant_BMW:'Consultant BMW',
+ Consultant_QI_QA_Mgt:'Consultant QI/QA (Mgt)',Consultant_QI_QA_Tech:'Consultant QI/QA (Tech)',Consultant_RMNCHA_Mgt:'Consultant RMNCH+A (Mgt)',Sr_ConsultantME:'Sr Consultant (M&E)',
+ Dist_PMDT_TB_HIV_CoordinatorRNTCP:'District PMDT/TB-HIV Coordinator (RNTCP)',Dist_Prog_CoordinatorRNTCP:'District Programme Coordinator (RNTCP)',District_PPM_CoordinatorRNTCP:'District PPM Coordinator (RNTCP)',
+ District_Program_CoordinatorKBKNPCDCS:'District Programme Coordinator (NPCDCS)',Fin_Cum_Logistic_ConsultantNPCDCS:'Fin cum Logistic Consultant (NPCDCS)',Finance_Logistics_AsstNVBDCP:'Finance & Logistics Asst (NVBDCP)',
+ VBD_ConsultantNVBDCP:'VBD Consultant (NVBDCP)',VBD_Consultant_KBKNVBDCP:'VBD Consultant (NVBDCP)',VBD_Technical_supervisorNVBDCP:'VBD Technical Supervisor (NVBDCP)',VBD_supervisor_NVBDCP:'VBD Supervisor (NVBDCP)',
+ District_Data_ManagerIDSP:'District Data Manager (IDSP)',District_EpidemiologistsIDSP:'District Epidemiologist (IDSP)',EntomologistsIDSP:'Entomologist (IDSP)',State_MicrobiologistIDSP:'State Microbiologist (IDSP)',Microbiologist_at_district_labsIDSP:'Microbiologist, District Lab (IDSP)',
+ District_Leprosy_ConsultantNLEP:'District Leprosy Consultant (NLEP)',Case_Registry_AssistantNMHP:'Case Registry Assistant (NMHP)',Clinical_PsychologistNMHP:'Clinical Psychologist (NMHP)',Community_Nurse_SupervisorNMHP:'Community Nurse Supervisor (NMHP)',Psychiatric_Social_workerNMHP:'Psychiatric Social Worker (NMHP)',
+ Hospital_ManagerDHH:'Hospital Manager (DHH)',Jr_Hospital_ManagerSDH:'Jr Hospital Manager (SDH)',Hospital_Manager_at_MCH:'Hospital Manager (MCH)',PharmacistMHU:'Pharmacist (MHU)',PharmacistRBSK:'Pharmacist (RBSK)',PharmacistsUH:'Pharmacist (UH)',
+ Specialist_MedicineUH:'Specialist Medicine (UH)',Physiotherapist_Occupational_Therapist:'Physiotherapist / Occupational Therapist',Multipurpose_worker_Masseur:'Multipurpose Worker (Masseur)',Sr_Lab_Technicians_IRLRNTCP:'Sr Lab Technician (IRL, RNTCP)',
+ Programme_Assistant_Sickle_Cell:'Programme Assistant (Sickle Cell)',Programme_Assistant_Sickle_Cell_Dist:'Programme Assistant (Sickle Cell)',AM_Community_Process:'Asst Manager (Community Process)',Data_assistant_cum_accountant:'Data Assistant cum Accountant'};
+const dzCode=c=>{c=String(c||'').trim();if(!c||/^(other|na)$/i.test(c))return '';if(DZ_FIX[c])return DZ_FIX[c];return c.replace(/_/g,' ').replace(/([a-z])([A-Z]{2,})/g,'$1 $2').replace(/\s+/g,' ').trim()};
+/* free text → standard designation, first match wins; the text is reduced to upper-case letters/digits first */
+const DZ_RULES=[[/^(IC)?(CHO|COMMUNITYHEALTHOFFICER|CHOIC)/,'CHO'],[/MPHSF|MPHSFEMALE|LADYSUPERVISOR|LADYHEALTHSUPERVISOR/,'MPHS (F)'],[/MPHS|MULTIPURPOSEHEALTHSUPERVISOR|^SUPERVISORMALE/,'MPHS'],[/^LHV|LADYHEALTHVISITOR/,'LHV'],
+ [/MPHWF|MPHWFEMALE|^HWF|^FHW|MPHWF/,'MPHW (F)'],[/MPHWM|MPHWMALE|MPHWML|^MHW|^HWM/,'MPHW (M)'],[/^MPHW|MULTIPURPOSEHEALTHWORKER/,'MPHW'],
+ [/PHEO|PUBLICHEALTHEXTENSIONOFFICER/,'PHEO'],[/^STLS|SENIORTBLEPROSYSUPERVISOR/,'STLS'],[/^STS/,'STS'],[/SUPERI?N?TENDENT/,'Superintendent'],[/APMUH|^APM(UH|$|\b)/,'APM UH'],
+ [/PHARMACYOFFICER|^PHARMACIST/,'Pharmacy Officer'],[/^BNLW/,'BNLW'],[/AYUSH/,'MO AYUSH'],[/^SECTORMEDICALOFFICER|^SECTORMO|^SECTORMEDICAL/,'Sector MO'],[/^(MEDICALOFFICER|MOIC|MO$|DOCTOR|MOINCHARGE)/,'Medical Officer (MBBS)'],
+ [/^ADPHO|^ADUPHO|^ADPHCO|^ADMPHO/,'ADPHO'],[/^DPHO|^DPHCO|^DISTPUBLICHEALTHOFFICER|DISTRICTPUBLICHEALTHOFFICER/,'DPHO'],[/^(JRHOSPITALMANAGER|JHM|JUNIORHOSPITALMANAGER)/,'Jr Hospital Manager (SDH)'],[/^PUBLICHEALTHMANAGER/,'Public Health Manager (UH)'],[/^(IC)?SUPERVISOR|^HEALTHSUPERVISOR/,'Supervisor'],[/NUTRITIONIST/,'Nutritionist'],[/^ASHA/,'ASHA'],[/^ANM|AUXILIARYNURSE/,'ANM'],[/^MRA/,'MRA'],[/^(AWW|ANGANWADI)/,'AWW'],[/^(BPHO|BLOCKPUBLICHEALTH)/,'BPHO'],[/^BPM|BLOCKPROGRAMMEMANAGER/,'Block Programme Manager'],[/^BDM|BLOCKDATAMANAGER/,'Block Data Manager'],[/^CDPO/,'CDPO']];
+const dzFree=t=>{const k=String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!k||/^(NA|NO|OK|NIL|NONE|OTHER|OTHERS|X)$/.test(k))return '';for(const[re,l]of DZ_RULES)if(re.test(k))return l;return ''};
+/* the label the app shows: the form's own choice, or — when "other" was picked — what the visitor typed, standardised; anything unrecognised stays "Other" */
+const dzRebuild=(code,free)=>dzCode(code)||dzFree(free)||'Other';
 function odkCfg_() {
   const P = PropertiesService.getScriptProperties(), c = { url: P.getProperty('ODK_URL'), project: P.getProperty('ODK_PROJECT'), form: P.getProperty('ODK_FORM'), user: P.getProperty('ODK_USER'), pass: P.getProperty('ODK_PASS') };
   const miss = Object.keys(c).filter(function (k) { return !c[k]; });
@@ -407,7 +472,7 @@ function odkRow_(s) {
   let j = JSON.stringify(e);
   if (j.length > 45000) { Object.keys(e).forEach(function (k) { if (typeof e[k] === 'string') e[k] = e[k].slice(0, 100); }); j = JSON.stringify(e).slice(0, 45000); }
   return clean_([d, t('d2') || t('d1') || 'Unknown', t('blk') || t('b1') || 'Unspecified', t('vtype') || 'na', t('level') || 'na',
-    t('desig').replace(/_/g, ' ') || 'other', t('team') || 'na', (t('name') || 'Unknown').toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); }),
+    dzRebuild(t('desig'), t('od')), t('team') || 'na', (t('name') || 'Unknown').toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); }),
     ok ? Math.round(la * 100) : 0, ok ? Math.round(lo * 100) : 0, j,
     members_(t('name') || 'Unknown', [f['monitor-name2'], f['monitor-name3'], f['monitor-name4']])]);
 }
@@ -471,6 +536,26 @@ function odkInstallTrigger() {
   ScriptApp.newTrigger('odkSync').timeBased().everyMinutes(15).create();
   Logger.log('ODK sync installed: runs every 15 minutes.');
 }
+/** Run from the editor when the ODK sync shows "Address unavailable": tests, from Google's side, whether the ODK server can be reached at all
+ *  and tells you which of the usual causes it is. Nothing is written. Read the result under View → Logs. */
+function odkDiagnose() {
+  const cfg = odkCfg_(), u = cfg.url.replace(/\/+$/, ''), auth = { Authorization: 'Basic ' + Utilities.base64Encode(cfg.user + ':' + cfg.pass) };
+  const tryGet = function (label, url, headers) {
+    try { const r = UrlFetchApp.fetch(url, { headers: headers || {}, muteHttpExceptions: true, followRedirects: true }); Logger.log('OK    ' + label + ' → HTTP ' + r.getResponseCode() + '  ' + r.getContentText().slice(0, 80).replace(/\s+/g, ' ')); return r.getResponseCode(); }
+    catch (e) { Logger.log('FAIL  ' + label + ' → ' + String(e && e.message || e).slice(0, 160)); return -1; }
+  };
+  const home = tryGet('ODK server home        ' + u + '/', u + '/');
+  const ver = tryGet('ODK Central version    ' + u + '/version.txt', u + '/version.txt');
+  const api = tryGet('Submissions (logged in)', u + '/v1/projects/' + encodeURIComponent(cfg.project) + '/forms/' + encodeURIComponent(cfg.form) + '.svc/Submissions?%24top=1', auth);
+  const web = tryGet('Internet from Google   https://www.google.com/', 'https://www.google.com/');
+  let ip = ''; try { ip = UrlFetchApp.fetch('https://api.ipify.org').getContentText(); } catch (e) { }
+  Logger.log('Google is reaching out from IP ' + (ip || '(unknown)') + ' (this changes between runs, so allow-listing one address will not hold).');
+  if (home < 0 && ver < 0 && api < 0) Logger.log('RESULT: Google cannot connect to ' + u + ' at all. Either (1) the server is down or being restarted, (2) its DNS/SSL certificate is broken, or (3) its firewall blocks Google data-centre addresses (common for servers that only accept traffic from India). Ask whoever runs ' + u.replace(/^https?:\/\//, '') + ' to check these three. Nothing is lost: the sync resumes by itself once it is reachable, and CSV upload still works meanwhile.');
+  else if (api === 401) Logger.log('RESULT: The server is reachable but rejects the ODK_USER / ODK_PASS Script properties.');
+  else if (api === 404) Logger.log('RESULT: The server is reachable but ODK_PROJECT or ODK_FORM is wrong.');
+  else if (api === 200) Logger.log('RESULT: Everything works from Google right now — the earlier failure was temporary. The next scheduled sync will catch up.');
+  else Logger.log('RESULT: Mixed — see the lines above; the server answered some requests but not all.');
+}
 /** Only if you ever need to re-pull from a date: clears the stored position, then set ODK_SINCE again. */
 function odkResetCursor() { PropertiesService.getScriptProperties().deleteProperty('ODK_LAST'); }
 
@@ -486,7 +571,7 @@ function odkSync() {
     if (r.added) { st.total = (st.total || 0) + r.added; st.today = (st.today || 0) + r.added; st.lastAddedAt = now.toISOString(); st.lastNew = r.added; }
   } catch (e) {
     const msg = String(e && e.message || e), temp = /Address unavailable|timed out|timeout|DNS|could not (connect|resolve)|ODK Central answered (429|5\d\d)|invoked too many times/i.test(msg);
-    st.lastRun = now.toISOString(); st.lastError = (temp ? 'Could not reach the ODK server. Nothing is lost; it retries automatically. ' : '') + msg.slice(0, 200);
+    st.lastRun = now.toISOString(); st.lastError = (temp ? 'Could not reach the ODK server. Nothing is lost; it retries automatically (run odkDiagnose in Apps Script to see why). ' : '') + msg.slice(0, 200);
     PropertiesService.getScriptProperties().setProperty('ODK_STATS', JSON.stringify(st));
     if (!temp) throw e;                            // real problems (wrong password, bad config) still fail loudly; a temporary outage just shows in Admin and the next run catches up
   }
@@ -533,7 +618,7 @@ function backfillMembers() {
   while (from <= last && Date.now() - t0 < 240000) {
     const n = Math.min(B, last - from + 1), lead = sh.getRange(from, 8, n, 1).getValues(), ex = sh.getRange(from, 11, n, 1).getValues(), out = [];
     for (let i = 0; i < n; i++) {
-      let m = ''; try { const x = ex[i][0] ? JSON.parse(ex[i][0]) : null; if (x) m = members_(lead[i][0], [x['monitor-name2'], x['monitor-name3'], x['monitor-name4']]); } catch (e) { }
+      let m = ''; try { const x = unx_(ex[i][0]); if (x) m = members_(lead[i][0], [x['monitor-name2'], x['monitor-name3'], x['monitor-name4']]); } catch (e) { }
       out.push([m]);
     }
     sh.getRange(from, 12, n, 1).setNumberFormat('@').setValues(out); from += n; P.setProperty('MEM_BF', String(from));
@@ -586,7 +671,7 @@ function photos_(u, q) {               // photos of ONE visit row, role-checked 
   const r = sh.getRange(row, 1, 1, VISIT_HEAD.length).getValues()[0];
   if (u.role === 'district' && !inDist_(u, r[1])) throw fail_('Not allowed for your role.');
   if (q.chk && String(r[0]) + '|' + String(r[7]) !== String(q.chk)) throw fail_('The data changed. Sync and try again.');
-  let x = null; try { x = r[10] ? JSON.parse(r[10]) : null; } catch (e) { }
+  let x = null; try { x = unx_(r[10]); } catch (e) { }
   const names = [];
   Object.keys(x || {}).forEach(function (k) {
     if (!/(^|-)photo\d*$/i.test(k)) return;

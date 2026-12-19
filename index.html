@@ -628,7 +628,7 @@ const KEEP=[].concat(...Object.values(AL)),KS=new Set(KEEP),prune=x=>{const o={}
 const pick=(r,ks)=>{for(const k of ks){const v=r[k];if(v!==undefined&&v!==null&&v!=='')return v}return ''};
 /* ── Designation rebuild: form code (designation1) + the free text typed when "other" was chosen (other_desig1) ── */
 const DZ_FIX={mphs:'MPHS',sector_mo:'Sector MO',PHEO:'PHEO',BPHO:'BPHO',STS:'STS',STLS:'STLS',UDM:'UDM',CPM:'CPM',CDM:'CDM',CAM:'CAM',DMET:'DMET',AMNCD:'AMNCD',ADMPHO:'ADMPHO',CDMPHO:'CDMPHO',RVCCM:'RVCCM',MD_NHM:'MD NHM',Spl_secy_ph:'Special Secretary (Public Health)',
- APMUH:'APM UH',APMUHCity:'APM UH',ANMUH:'ANM UH',ANM_MHU:'ANM MHU',ANM_RBSK:'ANM RBSK',BPHO_med_sup:'BPHO (Medical Supervisor)',
+ APMUH:'APM UH',APMUHCity:'APM UH',ANMUH:'ANM UH',ANM_MHU:'ANM MHU',ANM_RBSK:'ANM RBSK',BPHO_med_sup:'BPHO',
  MO_AYUSH:'MO AYUSH',Medical_Officers_AYUSH:'MO AYUSH',MO_AYUSH_MHU:'MO AYUSH (MHU)',Medical_OfficerAYUSH_MHU:'MO AYUSH (MHU)',MO_AYUSH_RBSK:'MO AYUSH (RBSK)',Medical_Officers_AYUSH_RBSK:'MO AYUSH (RBSK)',
  Block_Account_Manager:'Block Accounts Manager',Block_Accounts_Manager:'Block Accounts Manager',Assistant_Engineer:'Asst Engineer',Asst_Engineer:'Asst Engineer',Assistant_Manager:'Asst Manager',
  Asst_ManagerLA_IS:'Asst Manager (LA & IS)',Asst_ManagerQA:'Asst Manager (QA)',Asst_Manager_CP:'Asst Manager (CP)',Asst_Manager_RBSKRKSK:'Asst Manager (RBSK/RKSK)',Asst_Manager_IEC_BCC_Training:'Asst Manager (IEC/BCC & Training)',
