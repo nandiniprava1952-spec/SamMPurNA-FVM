@@ -22,9 +22,24 @@ const AT={sector:{ASHA:'asha',AWW:'aww','HW(F)':'hw_f','HW(M)':'hw_m'},block:{'S
 const LI={sector:0,block:1,district:2},val=(r,q)=>String(r[q[LI[r.report_level]]]||'').toLowerCase();
 const pct=(rows,q)=>{const v=rows.map(r=>val(r,q)).filter(x=>x==='yes'||x==='no');return v.length?Math.round(100*v.filter(x=>x==='yes').length/v.length)+'%':'—'};
 const table=(a,btn)=>'<table><tr>'+a[0].map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr>'+a.slice(1).map((r,n)=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+(btn?'<td><button data-n="'+n+'">View</button></td>':'')+'</tr>').join('')+'</table>';
-const COLS=['Date','Level','District','Block','Sector','Sector type','Reported by','Designation',...IND.map(i=>i[0]),'Remark'];
-const sec=r=>r.sector==='na'?r.sector_specify:r.sector;
-const rec=r=>[r.cdate,r.report_level,r.district,r.block,sec(r),r.rural_urban,r.name1,r.designation,...IND.map(i=>val(r,i[1])),r.remark];
+const COLS=['Date','Level','District','Block','Sector','Sector type','Reported by','Designation','Location',...IND.map(i=>i[0]),'Remark'];
+/* Designation shows the post only; the place goes in Location. Stored data is not changed. */
+const ROLES=[['CHO',/\bCHO\b|community health officer/],['MPHS (F)',/\bmphs ?\(? ?f(emale)?\b/],['MPHS (M)',/\bmphs ?\(? ?m(ale)?\b/],['MPHS',/\bmphs\b|multi ?purpose health supervisor/],['LHV',/\blhv\b|lady health visitor/],
+['MPHW (F)',/\b(mphw|hw) ?\(? ?f(emale)?\b|\b(hwf|fhw|mphwf)\b/],['MPHW (M)',/\b(mphw|hw) ?\(? ?m(ale)?\b|\b(hwm|mhw|mphwm)\b/],['PHEO',/\bpheo\b|public health extension/],['BPHO',/\bbpho\b|block public health/],['Block Programme Manager',/\bbpm\b|block program(me)? manager/],['Block Data Manager',/\bbdm\b|block data manager/],
+['STLS',/\bstls\b/],['STS',/\bsts\b/],['CDPO',/\bcdpo\b/],['CDM&PHO',/\bcdm ?(&|and)? ?pho\b|\bcdmo\b|chief district medical/],['ADPHO',/\bad(m|u)?pho\b/],['DPHO',/\bdpho\b|district public health/],['DPM',/\bdpm\b|district program(me)? manager/],
+['MO AYUSH',/ayush/],['Sector MO',/sector (mo\b|medical)/],['MO I/C',/\bmo ?i ?\/? ?c\b|medical officer ?\(? ?(i ?\/? ?c\b|in ?-? ?charge)/],['Medical Officer',/medical officer|\bm\.?o\b/],['Superintendent',/superinten?dent|superidentent/],['Public Health Manager',/public health manager|\bphm\b/],['Hospital Manager',/hospital manager/],
+['Pharmacy Officer',/pharmac/],['Supervisor',/supervisor/],['ANM',/\banm\b/],['ASHA',/\basha\b/],['AWW',/\baww\b|anganwadi/]];
+const FAC=/\b(community health cent(re|er)|primary health cent(re|er)|ayushman arogya mandir|sub[- ]?cent(re|er)|uchc|chc|ugphc|uphc|phc|sdh|dhh|mch|aam|hwc|sc|hospital)\b/i;
+const ROLEWORD=/officer|manager|assistant|asst|accountant|consultant|coordinator|technician|counsell?or|operator|nurse|engineer|specialist|worker/i;
+function desigOnly(t){const s=String(t||'').replace(/_/g,' ').replace(/\s+/g,' ').trim();if(!s||/^(na|nil|none|other|others)$/i.test(s))return s?'Other':'';
+const hit=ROLES.find(x=>x[1].test(s.toLowerCase())||(x[0]==='CHO'&&/\bcho\b/i.test(s)));if(hit)return hit[0];
+const part=s.split(/,|;|@|\||\s-\s|\s+(?:at|of)\s+/i).map(x=>x.split(FAC)[0].trim()).find(x=>ROLEWORD.test(x));return part||(FAC.test(s)?'Other':s)}
+function place(t){let s=String(t||'').replace(/_/g,' ');if(/^\s*(na|nil|none|other|others)?\s*$/i.test(s))return '';
+s=s.replace(new RegExp(FAC.source,'gi'),' ').replace(/\b(sector|block)\b/gi,' ').replace(/\(\s*[a-z]?\s*\)/gi,' ').replace(/\s+/g,' ').replace(/^[\s,\-]+|[\s,\-]+$/g,'');
+return s===s.toLowerCase()||s===s.toUpperCase()?s.toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase()):s}
+const locName=r=>(r.report_level==='sector'?place(sec(r))||place(r.block):r.report_level==='block'?place(r.block):'')||place(r.district);
+const sec=r=>!r.sector||/^(na|other)$/i.test(r.sector)?r.sector_specify:r.sector;
+const rec=r=>[r.cdate,r.report_level,r.district,r.block,sec(r),r.rural_urban,r.name1,r.designation,r.location,...IND.map(i=>val(r,i[1])),r.remark];
 const FIL=[['District',r=>r.district],['Block',r=>r.block],['Visit type',r=>r.rural_urban],['Level',r=>r.report_level],['Designation',r=>r.designation],['Team',r=>r.report_level&&{yes:'Higher official attended',no:'No higher official'}[val(r,IND[5][1])]]];
 $('sel').innerHTML=FIL.map((f,i)=>'<label>'+f[0]+' <select id="x'+i+'"></select></label> ').join('');
 const uniq=a=>[...new Set(a.filter(Boolean))].sort();
@@ -39,7 +54,7 @@ $('kpi').innerHTML=[['Reports',V.length],['Districts reporting',uniq(V.map(r=>r.
 $('c1').innerHTML=bars(grp(V,r=>r.district));$('c2').innerHTML=bars(grp(V,r=>String(r.cdate||'').slice(0,7)));
 MX=matrix(V,S.user.role==='district'||!!$('x0').value);$('mx').innerHTML=table(MX);
 $('at').innerHTML=table([['Level','Cadre','Average','Meetings'],...Object.entries(AT).flatMap(([l,m])=>Object.entries(m).map(([c,k])=>{const v=V.filter(r=>r.report_level===l&&r[k]!=null).map(r=>+r[k]||0);return[l,c,v.length?(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1):'—',v.length]}))]);
-MT=[['Monitor','Designation','District','Reports','Last date'],...grp(V,r=>[r.name1,r.designation,r.district].join('|')).map(([k,x])=>[...k.split('|'),x.length,x.map(r=>r.cdate).sort().pop()]).sort((a,b)=>b[3]-a[3])];$('mt').innerHTML=table(MT);
+MT=[['Monitor','Designation','Location','District','Reports','Last date'],...grp(V,r=>[r.name1,r.designation,r.district].join('|')).map(([k,x])=>{const [n,d,di]=k.split('|');return[n,d,uniq(x.map(r=>r.location)).join(', '),di,x.length,x.map(r=>r.cdate).sort().pop()]}).sort((a,b)=>b[4]-a[4])];$('mt').innerHTML=table(MT);
 const low=IND.map(i=>{const d=grp(V,r=>r.district).map(([k,x])=>[k,parseInt(pct(x,i[1]))]).filter(x=>x[1]>=0).sort((a,b)=>a[1]-b[1]).slice(0,3);return[i[0],pct(V,i[1]),d.map(x=>x[0]+' '+x[1]+'%').join(', ')]});
 $('sm').innerHTML='<p><b>'+V.length+'</b> meeting reports from <b>'+uniq(V.map(r=>r.district)).length+'</b> districts.</p>'+table([['Indicator','Compliance','Lowest districts'],...low]);
 $('cnt').textContent='Cloud holds '+A.length+' meeting reports.';page=0;records()}
@@ -63,7 +78,7 @@ $('nav').innerHTML=TABS.map(t=>'<button>'+t+'</button>').join('');[...$('nav').c
 document.querySelectorAll('select:not(#set):not(#mode),#from,#to').forEach(e=>e.onchange=render);
 $('clr').onclick=()=>{$('from').value=$('to').value='';FIL.forEach((f,i)=>$('x'+i).value='');render()};
 async function api(action,extra){const j=await(await fetch(URL_,{method:'POST',body:JSON.stringify({action,token:S.token,...extra})})).json();if(!j.ok)throw Error(j.error||'Request failed');return j}
-async function load(){const j=await api('mtg_data');A=j.rows;$('msg').textContent=A.length?'':'No meeting reports yet.';render()}
+async function load(){const j=await api('mtg_data');A=j.rows.map(r=>({...r,designation:desigOnly(r.designation),location:locName(r)}));$('msg').textContent=A.length?'':'No meeting reports yet.';render()}
 $('up').onchange=async e=>{try{const file=e.target.files[0],wb=file.name.endsWith('.csv')?XLSX.read(await file.text(),{type:'string',raw:true}):XLSX.read(await file.arrayBuffer());
 const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{raw:false,dateNF:'yyyy-mm-dd',defval:''}).map(x=>{const o={};for(const k in x){const s=k.split(/[-\/:]/).pop();if(F.includes(s)&&x[k]!=='')o[s]=String(x[k]).trim();if(s==='instanceID'||s==='KEY')o.id=x[k]}o.id=o.id||JSON.stringify(o);return o}).filter(o=>LI[o.report_level]>=0);
 if(!rows.length)throw Error('No rows with a report_level column. Export from ODK with field names, not labels.');
