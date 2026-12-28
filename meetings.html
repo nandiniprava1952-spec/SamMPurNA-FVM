@@ -1,40 +1,74 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#2e1065"><title>SamMPurna Meeting Tracking</title><link rel="manifest" href="manifest.webmanifest">
 <style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#2e1065;color:#fff;font:13px 'IBM Plex Sans','Segoe UI',Arial,sans-serif}header,main{padding:12px}header{background:#3b1a7a;border-bottom:3px solid #fb923c}h1{font-size:17px;margin:0}h2{font-size:14px;color:#fb923c}a{color:#fdba74}
 .bar{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}select,input,button{background:#3b1a7a;color:#fff;border:1px solid #5b3a9e;border-radius:6px;padding:7px;font:inherit}
-.k{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.k div,.w{background:#3b1a7a;border:1px solid #5b3a9e;border-radius:10px;padding:10px}.k b{display:block;font-size:22px;color:#fb923c}.w{overflow:auto;max-height:460px}table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1px solid #5b3a9e;text-align:left;white-space:nowrap}th{position:sticky;top:-10px;background:#3b1a7a;color:#d9ccf8}</style></head><body>
+.k{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.k div,.w{background:#3b1a7a;border:1px solid #5b3a9e;border-radius:10px;padding:10px}.k b{display:block;font-size:22px;color:#fb923c}.w{overflow:auto;max-height:460px}table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1px solid #5b3a9e;text-align:left;white-space:nowrap}th{position:sticky;top:-10px;background:#3b1a7a;color:#d9ccf8}nav button.on{background:#f97316}nav{display:flex;gap:4px;flex-wrap:wrap;padding:8px 12px}section{display:none}section.on{display:block}.br{display:grid;grid-template-columns:140px 1fr 40px;gap:6px;margin:3px 0}.br i{background:#fb923c;border-radius:3px}dialog{background:#3b1a7a;color:#fff;border:1px solid #fb923c;border-radius:10px;max-width:95vw}</style></head><body>
 <header><h1>SamMPurna <span style="color:#fb923c">Meeting Tracking</span> — Odisha NHM</h1><a href="./">← Field Visit Monitoring</a> · <span id="who"></span></header>
-<main><div id="msg">Loading…</div>
-<div class="bar"><select id="lv"><option value="">All levels</option><option value="sector">Sector</option><option value="block">Block</option><option value="district">District</option></select><select id="di"></select><select id="bk"></select><label>From <input type="date" id="f"></label><label>To <input type="date" id="t"></label><button id="csv">⬇ CSV</button><label id="upW" hidden>⬆ Upload ODK export (CSV/XLSX) <input type="file" id="up" accept=".csv,.xlsx"></label></div>
-<div class="k" id="kpi"></div><h2>District compliance</h2><div class="w" id="dt"></div><h2>Average attendance per meeting</h2><div class="w" id="at"></div><h2>Meeting reports</h2><div class="w" id="rc"></div></main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<nav id="nav"></nav><main><div class="bar"><label>Visit date from <input type="date" id="from"></label><label>Visit date to <input type="date" id="to"></label><span id="sel"></span><button id="clr">Reset</button></div>
+<div class="bar">Export <select id="set"><option>Filtered reports</option><option>Matrix</option><option>Monitors</option></select><button id="bC">⬇ CSV</button><button id="bX">⬇ XLSX</button><button id="bD" class="st">⬇ District report</button><button id="bB">⬇ Block report</button><button id="bBD">⬇ Block report by district</button><button id="bZ" class="st">⬇ Block reports ZIP (file per district)</button></div><div id="msg">Loading…</div>
+<section id="s0"><div class="k" id="kpi"></div><h2>Reports by district</h2><div class="w" id="c1"></div><h2>Reports by month</h2><div class="w" id="c2"></div></section>
+<section id="s1"><div class="w" id="mx"></div><h2>Average attendance</h2><div class="w" id="at"></div></section>
+<section id="s2"><div class="w" id="mt"></div></section>
+<section id="s3"><p id="cnt"></p><p>Upload ODK export (CSV/XLSX): <input type="file" id="up" accept=".csv,.xlsx"> <select id="mode"><option value="">Add new reports (skip duplicates)</option><option value="1">Replace all meeting data</option></select></p><p>Logins are shared with Field Visit Monitoring. Manage users in <a href="./">its Admin tab</a>.</p></section>
+<section id="s4"><input id="q" placeholder="Search records"> <button id="pv">‹ Prev</button> <span id="pg"></span> <button id="nx">Next ›</button><div class="w" id="rc"></div></section>
+<section id="s5"><div class="w" id="sm"></div></section></main><dialog id="dlg"></dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const $=i=>document.getElementById(i),S=JSON.parse(localStorage.getItem('smp_s')||'null'),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let A=[],V=[],URL_='';
+let A=[],V=[],URL_='',page=0,MX=[],MT=[],found=[];
 const F='report_level cdate name1 designation district block sector sector_specify rural_urban chair_MO ayush_MO asha aww hw_f hw_m report_submitted action_taken cause_failure further_action supervisor chair_sup bpho_present sector_mo ayush_mo2 hwf_present hwm_present cho_present icds_present mphsm_present mphsf_present report_submitted2 action_filled failure_filled plan_filled dist_official chair_DM blockMO_present dswo_present cdpo_present sdh_sup_present report_submitted3 action_filled2 failure_filled2 plan_filled2 state_official remark'.split(' ');
 // one indicator = the matching question at each level
 const IND=[['Chaired by designated officer',['chair_MO','chair_sup','chair_DM']],['Report submitted upward',['report_submitted','report_submitted2','report_submitted3']],['Action Taken filled',['action_taken','action_filled','action_filled2']],['Cause of Failure filled',['cause_failure','failure_filled','failure_filled2']],['Further Action filled',['further_action','plan_filled','plan_filled2']],['Higher official attended',['supervisor','dist_official','state_official']]];
 const AT={sector:{ASHA:'asha',AWW:'aww','HW(F)':'hw_f','HW(M)':'hw_m'},block:{'Sector MO':'sector_mo','AYUSH MO':'ayush_mo2','HW(F)':'hwf_present','HW(M)':'hwm_present',CHO:'cho_present','MPHS(M)':'mphsm_present','MPHS(F)':'mphsf_present'},district:{'Block/UCHC MO':'blockMO_present',CDPO:'cdpo_present'}};
 const LI={sector:0,block:1,district:2},val=(r,q)=>String(r[q[LI[r.report_level]]]||'').toLowerCase();
 const pct=(rows,q)=>{const v=rows.map(r=>val(r,q)).filter(x=>x==='yes'||x==='no');return v.length?Math.round(100*v.filter(x=>x==='yes').length/v.length)+'%':'—'};
-const table=(h,rows)=>'<table><tr>'+h.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</table>';
-const COLS=['Date','Level','District','Block','Sector','Reported by','Designation',...IND.map(i=>i[0]),'Remark'];
-const rec=r=>[r.cdate,r.report_level,r.district,r.block,r.sector==='na'?r.sector_specify:r.sector,r.name1,r.designation,...IND.map(i=>val(r,i[1])),r.remark];
-function opts(id,key,rows,all){const k=$(id).value;$(id).innerHTML='<option value="">'+all+'</option>'+[...new Set(rows.map(r=>r[key]).filter(Boolean))].sort().map(x=>'<option>'+esc(x)+'</option>').join('');$(id).value=k}
-function render(){opts('di','district',A,'All districts');opts('bk','block',A.filter(r=>!$('di').value||r.district===$('di').value),'All blocks');
-V=A.filter(r=>(!$('lv').value||r.report_level===$('lv').value)&&(!$('di').value||r.district===$('di').value)&&(!$('bk').value||r.block===$('bk').value)&&(!$('f').value||r.cdate>=$('f').value)&&(!$('t').value||r.cdate<=$('t').value));
-const n=l=>V.filter(r=>r.report_level===l).length;
-$('kpi').innerHTML=[['Reports',V.length],['Sector',n('sector')],['Block',n('block')],['District',n('district')],['Districts reporting',new Set(V.map(r=>r.district)).size],...IND.map(i=>[i[0],pct(V,i[1])])].map(k=>'<div>'+k[0]+'<b>'+k[1]+'</b></div>').join('');
-$('dt').innerHTML=table(['District','Reports',...IND.map(i=>i[0])],[...new Set(V.map(r=>r.district))].sort().map(d=>{const x=V.filter(r=>r.district===d);return[d,x.length,...IND.map(i=>pct(x,i[1]))]}));
-$('at').innerHTML=table(['Level','Cadre','Average','Meetings'],Object.entries(AT).flatMap(([l,m])=>Object.entries(m).map(([c,k])=>{const v=V.filter(r=>r.report_level===l&&r[k]!==''&&r[k]!=null).map(r=>+r[k]||0);return[l,c,v.length?(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1):'—',v.length]})));
-$('rc').innerHTML=table(COLS,V.slice().sort((a,b)=>String(b.cdate).localeCompare(a.cdate)).slice(0,300).map(rec))}
+const table=(a,btn)=>'<table><tr>'+a[0].map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr>'+a.slice(1).map((r,n)=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+(btn?'<td><button data-n="'+n+'">View</button></td>':'')+'</tr>').join('')+'</table>';
+const COLS=['Date','Level','District','Block','Sector','Sector type','Reported by','Designation',...IND.map(i=>i[0]),'Remark'];
+const sec=r=>r.sector==='na'?r.sector_specify:r.sector;
+const rec=r=>[r.cdate,r.report_level,r.district,r.block,sec(r),r.rural_urban,r.name1,r.designation,...IND.map(i=>val(r,i[1])),r.remark];
+const FIL=[['District',r=>r.district],['Block',r=>r.block],['Visit type',r=>r.rural_urban],['Level',r=>r.report_level],['Designation',r=>r.designation],['Team',r=>r.report_level&&{yes:'Higher official attended',no:'No higher official'}[val(r,IND[5][1])]]];
+$('sel').innerHTML=FIL.map((f,i)=>'<label>'+f[0]+' <select id="x'+i+'"></select></label> ').join('');
+const uniq=a=>[...new Set(a.filter(Boolean))].sort();
+const grp=(rows,f)=>{const o={};rows.forEach(r=>(o[f(r)||'—']||(o[f(r)||'—']=[])).push(r));return Object.entries(o).sort((a,b)=>a[0].localeCompare(b[0]))};
+const stat=x=>[x.length,...Object.keys(LI).map(l=>x.filter(r=>r.report_level===l).length),...IND.map(i=>pct(x,i[1]))];
+const SH=['Reports','Sector','Block','District',...IND.map(i=>i[0])];
+const matrix=(rows,byBlock)=>[[...(byBlock?['District','Block']:['District']),...SH],...grp(rows,r=>byBlock?r.district+'|'+(r.block||'(district level)'):r.district).map(([k,x])=>[...k.split('|'),...stat(x)]),[...(byBlock?['TOTAL','']:['TOTAL']),...stat(rows)]];
+const bars=o=>{const m=Math.max(1,...o.map(x=>x[1].length));return o.map(([k,x])=>'<div class="br"><span>'+esc(k)+'</span><span><i style="display:block;height:12px;width:'+100*x.length/m+'%"></i></span>'+x.length+'</div>').join('')};
+function render(){FIL.forEach(([n,f],i)=>{const e=$('x'+i),v=e.value,src=i===1&&$('x0').value?A.filter(r=>r.district===$('x0').value):A;e.innerHTML='<option value="">All</option>'+uniq(src.map(f)).map(x=>'<option>'+esc(x)+'</option>').join('');e.value=v;if(e.selectedIndex<0)e.value=''});
+V=A.filter(r=>(!$('from').value||r.cdate>=$('from').value)&&(!$('to').value||r.cdate<=$('to').value)&&FIL.every(([n,f],i)=>!$('x'+i).value||f(r)===$('x'+i).value));
+$('kpi').innerHTML=[['Reports',V.length],['Districts reporting',uniq(V.map(r=>r.district)).length],['Blocks reporting',uniq(V.map(r=>r.block&&r.district+r.block)).length],['Monitors',uniq(V.map(r=>r.name1)).length],...IND.map(i=>[i[0],pct(V,i[1])])].map(k=>'<div>'+k[0]+'<b>'+k[1]+'</b></div>').join('');
+$('c1').innerHTML=bars(grp(V,r=>r.district));$('c2').innerHTML=bars(grp(V,r=>String(r.cdate||'').slice(0,7)));
+MX=matrix(V,S.user.role==='district'||!!$('x0').value);$('mx').innerHTML=table(MX);
+$('at').innerHTML=table([['Level','Cadre','Average','Meetings'],...Object.entries(AT).flatMap(([l,m])=>Object.entries(m).map(([c,k])=>{const v=V.filter(r=>r.report_level===l&&r[k]!=null).map(r=>+r[k]||0);return[l,c,v.length?(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1):'—',v.length]}))]);
+MT=[['Monitor','Designation','District','Reports','Last date'],...grp(V,r=>[r.name1,r.designation,r.district].join('|')).map(([k,x])=>[...k.split('|'),x.length,x.map(r=>r.cdate).sort().pop()]).sort((a,b)=>b[3]-a[3])];$('mt').innerHTML=table(MT);
+const low=IND.map(i=>{const d=grp(V,r=>r.district).map(([k,x])=>[k,parseInt(pct(x,i[1]))]).filter(x=>x[1]>=0).sort((a,b)=>a[1]-b[1]).slice(0,3);return[i[0],pct(V,i[1]),d.map(x=>x[0]+' '+x[1]+'%').join(', ')]});
+$('sm').innerHTML='<p><b>'+V.length+'</b> meeting reports from <b>'+uniq(V.map(r=>r.district)).length+'</b> districts.</p>'+table([['Indicator','Compliance','Lowest districts'],...low]);
+$('cnt').textContent='Cloud holds '+A.length+' meeting reports.';page=0;records()}
+function records(){const q=$('q').value.toLowerCase();found=V.filter(r=>!q||rec(r).join(' ').toLowerCase().includes(q)).sort((a,b)=>String(b.cdate).localeCompare(a.cdate));const n=Math.max(1,Math.ceil(found.length/50));page=Math.min(Math.max(page,0),n-1);$('pg').textContent=(page+1)+' / '+n;$('rc').innerHTML=table([[...COLS,''],...found.slice(page*50,page*50+50).map(rec)],true)}
+$('rc').onclick=e=>{const n=e.target.dataset.n;if(n==null)return;const r=found[page*50+ +n];$('dlg').innerHTML=table([['Field','Value'],...Object.entries(r).filter(x=>x[0]!=='id')])+'<form method="dialog"><button>Close</button></form>';$('dlg').showModal()};
+$('q').oninput=()=>{page=0;records()};$('pv').onclick=()=>{page--;records()};$('nx').onclick=()=>{page++;records()};
+const safe=a=>a.map(r=>r.map(v=>/^[=+\-@]/.test(v)?"'"+v:v??''));
+const save=(name,blob)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click()};
+const book=sheets=>{const wb=XLSX.utils.book_new();sheets.forEach(([n,a])=>{const w=XLSX.utils.aoa_to_sheet(a);w['!cols']=a[0].map(()=>({wch:18}));XLSX.utils.book_append_sheet(wb,w,n.replace(/[\\\/?*\[\]:]/g,' ').slice(0,31))});return wb};
+const current=()=>({'Filtered reports':[COLS,...V.map(rec)],Matrix:MX,Monitors:MT})[$('set').value];
+const need=f=>()=>V.length?f():alert('No data for these filters.');
+$('bC').onclick=need(()=>save('meetings.csv',new Blob(['\ufeff'+safe(current()).map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n')])));
+$('bX').onclick=need(()=>XLSX.writeFile(book([[$('set').value,current()]]),'meetings.xlsx'));
+$('bD').onclick=need(()=>XLSX.writeFile(book([['District report',matrix(V)]]),'district_report.xlsx'));
+$('bB').onclick=need(()=>XLSX.writeFile(book([['Block report',matrix(V,true)]]),'block_report.xlsx'));
+$('bBD').onclick=need(()=>XLSX.writeFile(book(grp(V,r=>r.district).map(([d,x])=>[d,matrix(x,true)])),'block_report_by_district.xlsx'));
+$('bZ').onclick=need(async()=>{const z=new JSZip();grp(V,r=>r.district).forEach(([d,x])=>z.file(d.replace(/\W+/g,'_')+'.xlsx',XLSX.write(book([['Block report',matrix(x,true)]]),{type:'array',bookType:'xlsx'})));save('block_reports.zip',await z.generateAsync({type:'blob'}))});
+const TABS=['Overview','District / Block Matrix','Monitors','Admin','Records','Summary'];
+function show(n){TABS.forEach((t,i)=>{$('s'+i).className=i===n?'on':'';$('nav').children[i]?.classList.toggle('on',i===n)})}
+$('nav').innerHTML=TABS.map(t=>'<button>'+t+'</button>').join('');[...$('nav').children].forEach((b,i)=>b.onclick=()=>show(i));show(0);
+document.querySelectorAll('select:not(#set):not(#mode),#from,#to').forEach(e=>e.onchange=render);
+$('clr').onclick=()=>{$('from').value=$('to').value='';FIL.forEach((f,i)=>$('x'+i).value='');render()};
 async function api(action,extra){const j=await(await fetch(URL_,{method:'POST',body:JSON.stringify({action,token:S.token,...extra})})).json();if(!j.ok)throw Error(j.error||'Request failed');return j}
 async function load(){const j=await api('mtg_data');A=j.rows;$('msg').textContent=A.length?'':'No meeting reports yet.';render()}
 $('up').onchange=async e=>{try{const file=e.target.files[0],wb=file.name.endsWith('.csv')?XLSX.read(await file.text(),{type:'string',raw:true}):XLSX.read(await file.arrayBuffer());
 const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{raw:false,dateNF:'yyyy-mm-dd',defval:''}).map(x=>{const o={};for(const k in x){const s=k.split(/[-\/:]/).pop();if(F.includes(s)&&x[k]!=='')o[s]=String(x[k]).trim();if(s==='instanceID'||s==='KEY')o.id=x[k]}o.id=o.id||JSON.stringify(o);return o}).filter(o=>LI[o.report_level]>=0);
 if(!rows.length)throw Error('No rows with a report_level column. Export from ODK with field names, not labels.');
-let added=0;for(let i=0;i<rows.length;i+=500){$('msg').textContent='Uploading '+i+' / '+rows.length;added+=(await api('mtg_upload',{rows:rows.slice(i,i+500)})).added}
+const rep=$('mode').value==='1';if(rep&&!confirm('Delete all meeting data in the cloud and upload this file? If it stops midway, upload again.'))return;
+let added=0;for(let i=0;i<rows.length;i+=500){$('msg').textContent='Uploading '+i+' / '+rows.length;added+=(await api('mtg_upload',{rows:rows.slice(i,i+500),replace:rep&&i===0})).added}
 await load();$('msg').textContent='Added '+added+' new reports.'}catch(x){$('msg').textContent=x.message}e.target.value=''};
-$('csv').onclick=()=>{const q=v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'},a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+[COLS,...V.map(rec)].map(r=>r.map(q).join(',')).join('\r\n')]));a.download='meeting_reports.csv';a.click()};
-['lv','di','bk','f','t'].forEach(i=>$(i).onchange=render);
-(async()=>{try{if(!S)throw Error('Please sign in on the main page first, then open Meetings.');$('who').textContent=S.user.name||S.user.username;$('upW').hidden=S.user.role!=='state';URL_=(await(await fetch('index.html')).text()).match(/const API_URL='([^']+)'/)[1];await load()}catch(x){$('msg').textContent=x.message}})();
+(async()=>{try{if(!S)throw Error('Please sign in on the main page first, then open Meetings.');$('who').textContent=S.user.name||S.user.username;if(S.user.role!=='state'){$('nav').children[3].hidden=true;document.querySelectorAll('.st').forEach(e=>e.hidden=true)}URL_=(await(await fetch('index.html')).text()).match(/const API_URL='([^']+)'/)[1];await load()}catch(x){$('msg').textContent=x.message}})();
 </script></body></html>
