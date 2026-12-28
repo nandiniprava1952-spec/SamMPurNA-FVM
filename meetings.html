@@ -18,16 +18,18 @@ h2,.k b,th,.exp b{color:var(--head,var(--deep))}
 :root[data-theme=dark] th{background:#1b403d}:root[data-theme=dark] :is(button:hover,tr:hover td){background:#1d4441}:root[data-theme=dark] nav button.on{background:var(--sun);color:#1d2b12}:root[data-theme=dark] :is(#bC,#bX){background:var(--teal);color:#fff}:root[data-theme=dark] #clr{color:var(--head)}
 header{position:relative;padding-right:64px!important}header #thm{position:absolute;right:16px;top:14px;background:transparent;color:#fff;border-color:#3d7f7a}
 #thm{display:inline-flex;align-items:center;justify-content:center;padding:6px 9px;cursor:pointer}#thm svg{display:block}#thm .sun,:root[data-theme=light] #thm .moon{display:none}:root[data-theme=light] #thm .sun{display:none}:root[data-theme=light] #thm .moon{display:block}:root[data-theme=dark] #thm .sun{display:block}:root[data-theme=dark] #thm .moon{display:none}
+.wrap td:last-child{white-space:normal}
+.tm td+td,.tm th+th{text-align:right}.tm button{border:0;background:none;padding:2px 0;min-height:28px;font-weight:600}.tm .l1 td:first-child{padding-left:30px}.tm .l1 button{font-weight:400}.tm .l2 td:first-child{padding-left:62px;color:var(--mute)}.tm .t td{font-weight:700;border-top:2px solid var(--teal)}.tm td.z{color:#b91c1c;font-weight:700;background:#fee2e2}:root[data-theme=dark] .tm td.z{color:#fecaca;background:#4c1d1d}
 </style></head><body>
 <header><h1>SamMPurna Meeting Tracking — Odisha NHM</h1><a href="./">← Field Visit Monitoring</a> · <span id="who"></span><button class="thb" id="thm" type="button" title="Switch light / dark" aria-label="Switch light or dark theme"><svg class="moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg><svg class="sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button></header>
 <nav id="nav"></nav><main><div class="flt"><label>Visit date from <input type="date" id="from"></label><label>Visit date to <input type="date" id="to"></label><span id="sel"></span><button id="clr">Reset</button></div>
-<div class="exp"><b>Export</b><select id="set"><option>Filtered reports</option><option>Matrix</option><option>Monitors</option></select><button id="bC">⬇ CSV</button><button id="bX">⬇ XLSX</button><button id="bD" class="st">⬇ District report</button><button id="bB">⬇ Block report</button><button id="bBD">⬇ Block report by district</button><button id="bZ" class="st">⬇ Block reports ZIP (file per district)</button></div><div id="msg">Loading…</div>
+<div class="exp"><b>Export</b><select id="set"><option>Filtered reports</option><option>Matrix</option><option>Monitors</option><option>Not reported</option></select><button id="bC">⬇ CSV</button><button id="bX">⬇ XLSX</button><button id="bD" class="st">⬇ District report</button><button id="bB">⬇ Block report</button><button id="bBD">⬇ Block report by district</button><button id="bZ" class="st">⬇ Block reports ZIP (file per district)</button></div><div id="msg">Loading…</div>
 <section id="s0"><div class="k" id="kpi"></div><h2>Reports by district</h2><div class="w" id="c1"></div><h2>Reports by month</h2><div class="w" id="c2"></div></section>
-<section id="s1"><div class="w" id="mx"></div><h2>Average attendance</h2><div class="w" id="at"></div></section>
+<section id="s1"><h2>Meeting Tracking Matrix — District / Block / Sector</h2><p>Tap a district to see its blocks, and a block to see its sectors. Counts follow the filters above; 0 means not reported.</p><div class="w tm" id="tm"></div><div id="nr1"></div><h2>Indicator compliance</h2><div class="w" id="mx"></div><h2>Average attendance</h2><div class="w" id="at"></div></section>
 <section id="s2"><div class="w" id="mt"></div></section>
 <section id="s3"><p id="cnt"></p><p>Upload ODK export (CSV/XLSX): <input type="file" id="up" accept=".csv,.xlsx"> <select id="mode"><option value="">Add new reports (skip duplicates)</option><option value="1">Replace all meeting data</option></select></p><p>Logins are shared with Field Visit Monitoring. Manage users in <a href="./">its Admin tab</a>.</p></section>
 <section id="s4"><input id="q" placeholder="Search records"> <button id="pv">‹ Prev</button> <span id="pg"></span> <button id="nx">Next ›</button><div class="w" id="rc"></div></section>
-<section id="s5"><div class="w" id="sm"></div></section></main><dialog id="dlg"></dialog>
+<section id="s5"><div class="w" id="sm"></div><div id="nr2"></div></section></main><dialog id="dlg"></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const $=i=>document.getElementById(i),S=JSON.parse(localStorage.getItem('smp_s')||'null'),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -74,14 +76,55 @@ $('at').innerHTML=table([['Level','Cadre','Average','Meetings'],...Object.entrie
 MT=[['Monitor','Designation','Location','District','Reports','Last date'],...grp(V,r=>[r.name1,r.designation,r.district].join('|')).map(([k,x])=>{const [n,d,di]=k.split('|');return[n,d,uniq(x.map(r=>r.location)).join(', '),di,x.length,x.map(r=>r.cdate).sort().pop()]}).sort((a,b)=>b[4]-a[4])];$('mt').innerHTML=table(MT);
 const low=IND.map(i=>{const d=grp(V,r=>r.district).map(([k,x])=>[k,parseInt(pct(x,i[1]))]).filter(x=>x[1]>=0).sort((a,b)=>a[1]-b[1]).slice(0,3);return[i[0],pct(V,i[1]),d.map(x=>x[0]+' '+x[1]+'%').join(', ')]});
 $('sm').innerHTML='<p><b>'+V.length+'</b> meeting reports from <b>'+uniq(V.map(r=>r.district)).length+'</b> districts.</p>'+table([['Indicator','Compliance','Lowest districts'],...low]);
-$('cnt').textContent='Cloud holds '+A.length+' meeting reports.';page=0;records()}
+$('cnt').textContent='Cloud holds '+A.length+' meeting reports.';page=0;notRep();records()}
+/* Not reported = expected districts and known blocks with no report under the current filters. */
+const DISTS='Anugul Balasore Baragarh Bhadrak Bolangir Boudh Cuttack Deogarh Dhenkanal Gajapati Ganjam Jagatsinghpur Jajpur Jharsuguda Kalahandi Kandhamal Kendrapara Keonjhar Khurda Koraput Malkangiri Mayurbhanj Nabarangapur Nayagarh Nuapada Puri Rayagada Sambalpur Subarnapur Sundergarh'.split(' ');
+const ALIAS={angul:'anugul',baleswar:'balasore',baleshwar:'balasore',bargarh:'baragarh',balangir:'bolangir',baudh:'boudh',debagarh:'deogarh',khordha:'khurda',kendujhar:'keonjhar',nabarangpur:'nabarangapur',nowrangpur:'nabarangapur',sonepur:'subarnapur',sonapur:'subarnapur',sundargarh:'sundergarh',jagatsinghapur:'jagatsinghpur',jajapur:'jajpur'};
+const key=s=>String(s||'').toLowerCase().replace(/\bblock\b/g,'').replace(/[^a-z0-9]/g,''),dk=s=>ALIAS[key(s)]||key(s);
+let VB=[],NR=[],ND=[],NS=[],vbOK=false;
+const openD=new Set(),openB=new Set(),junk=k=>!k||/^(na|nil|none|unspecified|other|others|unknown)$/.test(k);
+const secName=r=>place(sec(r))||String(sec(r)||'').replace(/_/g,' ').trim();
+/* Expected = 30 districts, plus every block (meeting + field visit data) and every sector (meeting data) ever seen. Reported = found under the current filters. */
+function notRep(){const fd=$('x0').value,fb=$('x1').value,mine=S.user.role==='district'?dk(String(S.user.district).split('|')[0]):'';
+const D=new Map(DISTS.map(d=>[dk(d),{name:d,std:true,B:new Map(),x:[]}]));
+const node=d=>{const k=dk(d);if(!D.has(k))D.set(k,{name:String(d||'—'),B:new Map(),x:[]});return D.get(k)};
+const blk=(d,b)=>{const k=key(b);if(junk(k))return;const m=node(d).B;if(!m.has(k))m.set(k,{name:String(b).replace(/_/g,' '),S:new Map(),x:[]});return m.get(k)};
+const sct=r=>{if(r.report_level!=='sector')return;const b=blk(r.district,r.block),n=secName(r),k=key(n);if(!b||junk(k))return;if(!b.S.has(k))b.S.set(k,{name:n,x:[]});return b.S.get(k)};
+VB.forEach(([d,b])=>{if(D.has(dk(d)))blk(d,b)});A.forEach(r=>{blk(r.district,r.block);sct(r)});
+V.forEach(r=>{node(r.district).x.push(r);const b=blk(r.district,r.block);if(b)b.x.push(r);const s=sct(r);if(s)s.x.push(r)});
+const want=[...D].filter(([k,d])=>(d.std||d.x.length)&&(!mine||k===mine)&&(!fd||k===dk(fd))&&(!fb||d.B.has(key(fb))));
+const blocks=d=>[...d.B].filter(([k])=>!fb||k===key(fb)),order=(a,b)=>b[1].x.length-a[1].x.length||a[1].name.localeCompare(b[1].name);
+const cell=v=>'<td'+(v?'':' class="z"')+'>'+v+'</td>',of=(a,b)=>b?'<td'+(a?'':' class="z"')+'>'+a+' / '+b+'</td>':'<td>—</td>';
+const last=x=>x.map(r=>r.cdate).filter(Boolean).sort().pop()||'—';
+const nums=x=>cell(x.length)+['sector','block','district'].map(l=>'<td>'+x.filter(r=>r.report_level===l).length+'</td>').join('')+'<td>'+uniq(x.map(r=>r.name1)).length+'</td>';
+const tog=(k,set,n)=>'<button type="button" data-k="'+esc(k)+'" aria-expanded="'+set.has(k)+'">'+(set.has(k)?'▾ ':'▸ ')+esc(n)+'</button>';
+ND=[];NR=[];NS=[];let nb=0,nbm=0,ns=0,nsm=0,rows='';
+want.sort(order).forEach(([dkey,d])=>{const bl=blocks(d).sort(order),secs=bl.flatMap(x=>[...x[1].S.values()]),noB=bl.filter(x=>!x[1].x.length).map(x=>x[1].name).sort();
+if(d.std&&!d.x.length)ND.push(d.name);nb+=bl.length;nbm+=noB.length;if(noB.length)NR.push([d.name,noB.length,bl.length,noB.join(', ')]);
+rows+='<tr><td>'+tog(dkey,openD,d.name)+'</td>'+nums(d.x)+of(bl.length-noB.length,bl.length)+of(secs.filter(s=>s.x.length).length,secs.length)+'<td>'+last(d.x)+'</td></tr>';
+bl.forEach(([bkey,b])=>{const all=[...b.S.values()],no=all.filter(s=>!s.x.length).map(s=>s.name).sort(),id=dkey+'|'+bkey;ns+=all.length;nsm+=no.length;if(no.length)NS.push([d.name,b.name,no.length,all.length,no.join(', ')]);
+if(!openD.has(dkey))return;
+rows+='<tr class="l1"><td>'+(all.length?tog(id,openB,b.name):esc(b.name))+'</td>'+nums(b.x)+'<td>—</td>'+of(all.length-no.length,all.length)+'<td>'+last(b.x)+'</td></tr>';
+if(openB.has(id))[...b.S].sort(order).forEach(([,s])=>rows+='<tr class="l2"><td>'+esc(s.name)+'</td>'+nums(s.x)+'<td>—</td><td>—</td><td>'+last(s.x)+'</td></tr>')})});
+NR.sort((a,b)=>b[1]-a[1]);NS.sort((a,b)=>a[0].localeCompare(b[0])||a[1].localeCompare(b[1]));
+const nd=want.filter(x=>x[1].std).length,all=want.flatMap(x=>x[1].x);
+$('tm').innerHTML='<table><tr>'+['District / Block / Sector','Reports','Sector mtgs','Block mtgs','District mtgs','Monitors','Blocks reported','Sectors reported','Last date'].map(h=>'<th>'+h+'</th>').join('')+'</tr>'+rows+'<tr class="t"><td>Total</td>'+nums(all)+of(nb-nbm,nb)+of(ns-nsm,ns)+'<td>'+last(all)+'</td></tr></table>';
+const list=(title,a,head,none)=>'<h2>'+title+'</h2><div class="w wrap">'+(a.length?table([head,...a]):'<p>'+none+'</p>')+'</div>';
+const html='<h2>Not reported</h2><div class="k">'+[['Districts',ND.length,nd],['Blocks',nbm,nb],['Sectors',nsm,ns]].map(([n,m,t])=>'<div>'+n+' not reported<b>'+m+' of '+t+'</b></div>').join('')+'</div>'+(vbOK?'':'<p>Field visit block names are not loaded yet, so the block list may be incomplete.</p>')+
+list('Districts not reported',ND.map(d=>[d]),['District'],'All districts have reported.')+
+list('Blocks not reported',NR,['District','Not reported','Known blocks','Block names'],nb?'All known blocks have reported.':'No block names available yet.')+
+list('Sectors not reported',NS,['District','Block','Not reported','Known sectors','Sector names'],ns?'All known sectors have reported.':'No sector names available yet.')+
+'<p>Known sectors are those that have sent at least one meeting report. A sector that has never reported cannot be listed.</p>';
+$('nr1').innerHTML=$('nr2').innerHTML=html}
+$('tm').onclick=e=>{const k=e.target.dataset.k;if(k==null)return;const set=k.includes('|')?openB:openD;set.has(k)?set.delete(k):set.add(k);const w=$('tm'),y=w.scrollTop;notRep();w.scrollTop=y;[...w.querySelectorAll('button')].find(b=>b.dataset.k===k)?.focus({preventScroll:true})};
+const nrSheet=()=>[['Type','District','Block','Sector'],...ND.map(d=>['District',d,'','']),...NR.flatMap(x=>x[3].split(', ').map(b=>['Block',x[0],b,''])),...NS.flatMap(x=>x[4].split(', ').map(n=>['Sector',x[0],x[1],n]))];
 function records(){const q=$('q').value.toLowerCase();found=V.filter(r=>!q||rec(r).join(' ').toLowerCase().includes(q)).sort((a,b)=>String(b.cdate).localeCompare(a.cdate));const n=Math.max(1,Math.ceil(found.length/50));page=Math.min(Math.max(page,0),n-1);$('pg').textContent=(page+1)+' / '+n;$('rc').innerHTML=table([[...COLS,''],...found.slice(page*50,page*50+50).map(rec)],true)}
 $('rc').onclick=e=>{const n=e.target.dataset.n;if(n==null)return;const r=found[page*50+ +n];$('dlg').innerHTML=table([['Field','Value'],...Object.entries(r).filter(x=>x[0]!=='id')])+'<form method="dialog"><button>Close</button></form>';$('dlg').showModal()};
 $('q').oninput=()=>{page=0;records()};$('pv').onclick=()=>{page--;records()};$('nx').onclick=()=>{page++;records()};
 const safe=a=>a.map(r=>r.map(v=>/^[=+\-@]/.test(v)?"'"+v:v??''));
 const save=(name,blob)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click()};
 const book=sheets=>{const wb=XLSX.utils.book_new();sheets.forEach(([n,a])=>{const w=XLSX.utils.aoa_to_sheet(a);w['!cols']=a[0].map(()=>({wch:18}));XLSX.utils.book_append_sheet(wb,w,n.replace(/[\\\/?*\[\]:]/g,' ').slice(0,31))});return wb};
-const current=()=>({'Filtered reports':[COLS,...V.map(rec)],Matrix:MX,Monitors:MT})[$('set').value];
+const current=()=>({'Filtered reports':[COLS,...V.map(rec)],Matrix:MX,Monitors:MT,'Not reported':nrSheet()})[$('set').value];
 const need=f=>()=>V.length?f():alert('No data for these filters.');
 $('bC').onclick=need(()=>save('meetings.csv',new Blob(['\ufeff'+safe(current()).map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n')])));
 $('bX').onclick=need(()=>XLSX.writeFile(book([[$('set').value,current()]]),'meetings.xlsx'));
@@ -95,7 +138,8 @@ $('nav').innerHTML=TABS.map(t=>'<button>'+t+'</button>').join('');[...$('nav').c
 document.querySelectorAll('select:not(#set):not(#mode),#from,#to').forEach(e=>e.onchange=render);
 $('clr').onclick=()=>{$('from').value=$('to').value='';FIL.forEach((f,i)=>$('x'+i).value='');render()};
 async function api(action,extra){const j=await(await fetch(URL_,{method:'POST',body:JSON.stringify({action,token:S.token,...extra})})).json();if(!j.ok)throw Error(j.error||'Request failed');return j}
-async function load(){const j=await api('mtg_data');A=j.rows.map(r=>({...r,designation:desigOnly(r.designation),location:locName(r)}));$('msg').textContent=A.length?'':'No meeting reports yet.';render()}
+async function load(){const j=await api('mtg_data');A=j.rows.map(r=>({...r,designation:desigOnly(r.designation),location:locName(r)}));
+api('data').then(d=>{VB=d.R.map(x=>[d.L.dist[x[1]],d.L.blk[x[9]]]);vbOK=true;render()}).catch(()=>{});$('msg').textContent=A.length?'':'No meeting reports yet.';render()}
 $('up').onchange=async e=>{try{const file=e.target.files[0],wb=file.name.endsWith('.csv')?XLSX.read(await file.text(),{type:'string',raw:true}):XLSX.read(await file.arrayBuffer());
 const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{raw:false,dateNF:'yyyy-mm-dd',defval:''}).map(x=>{const o={};for(const k in x){const s=k.split(/[-\/:]/).pop();if(F.includes(s)&&x[k]!=='')o[s]=String(x[k]).trim();if(s==='instanceID'||s==='KEY')o.id=x[k]}o.id=o.id||JSON.stringify(o);return o}).filter(o=>LI[o.report_level]>=0);
 if(!rows.length)throw Error('No rows with a report_level column. Export from ODK with field names, not labels.');
