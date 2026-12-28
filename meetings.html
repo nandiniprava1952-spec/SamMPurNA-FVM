@@ -23,7 +23,7 @@ header{position:relative;padding-right:64px!important}header #thm{position:absol
 </style></head><body>
 <header><h1>SamMPurna Meeting Tracking — Odisha NHM</h1><a href="./">← Field Visit Monitoring</a> · <span id="who"></span><button class="thb" id="thm" type="button" title="Switch light / dark" aria-label="Switch light or dark theme"><svg class="moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg><svg class="sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button></header>
 <nav id="nav"></nav><main><div class="flt"><label>Visit date from <input type="date" id="from"></label><label>Visit date to <input type="date" id="to"></label><span id="sel"></span><button id="clr">Reset</button></div>
-<div class="exp"><b>Export</b><select id="set"><option>Filtered reports</option><option>Matrix</option><option>Monitors</option><option>Not reported</option></select><button id="bC">⬇ CSV</button><button id="bX">⬇ XLSX</button><button id="bD" class="st">⬇ District report</button><button id="bB">⬇ Block report</button><button id="bBD">⬇ Block report by district</button><button id="bZ" class="st">⬇ Block reports ZIP (file per district)</button></div><div id="msg">Loading…</div>
+<div class="exp"><b>Export</b><select id="set"><option>Filtered reports</option><option>Matrix</option><option>Indicator compliance</option><option>Monitors</option><option>Not reported</option></select><button id="bC">⬇ CSV</button><button id="bX">⬇ XLSX</button><button id="bD">⬇ District report</button><button id="bB">⬇ Block report</button><button id="bBD" class="st">⬇ Block report by district</button><button id="bZ" class="st">⬇ Block reports ZIP (file per district)</button></div><div id="msg">Loading…</div>
 <section id="s0"><div class="k" id="kpi"></div><h2>Reports by district</h2><div class="w" id="c1"></div><h2>Reports by month</h2><div class="w" id="c2"></div></section>
 <section id="s1"><h2>Meeting Tracking Matrix — District / Block / Sector</h2><p>Tap a district to see its blocks, and a block to see its sectors. Counts follow the filters above; 0 means not reported.</p><div class="w tm" id="tm"></div><div id="nr1"></div><h2>Indicator compliance</h2><div class="w" id="mx"></div><h2>Average attendance</h2><div class="w" id="at"></div></section>
 <section id="s2"><div class="w" id="mt"></div></section>
@@ -81,7 +81,7 @@ $('cnt').textContent='Cloud holds '+A.length+' meeting reports.';page=0;notRep()
 const DISTS='Anugul Balasore Baragarh Bhadrak Bolangir Boudh Cuttack Deogarh Dhenkanal Gajapati Ganjam Jagatsinghpur Jajpur Jharsuguda Kalahandi Kandhamal Kendrapara Keonjhar Khurda Koraput Malkangiri Mayurbhanj Nabarangapur Nayagarh Nuapada Puri Rayagada Sambalpur Subarnapur Sundergarh'.split(' ');
 const ALIAS={angul:'anugul',baleswar:'balasore',baleshwar:'balasore',bargarh:'baragarh',balangir:'bolangir',baudh:'boudh',debagarh:'deogarh',khordha:'khurda',kendujhar:'keonjhar',nabarangpur:'nabarangapur',nowrangpur:'nabarangapur',sonepur:'subarnapur',sonapur:'subarnapur',sundargarh:'sundergarh',jagatsinghapur:'jagatsinghpur',jajapur:'jajpur'};
 const key=s=>String(s||'').toLowerCase().replace(/\bblock\b/g,'').replace(/[^a-z0-9]/g,''),dk=s=>ALIAS[key(s)]||key(s);
-let VB=[],NR=[],ND=[],NS=[],vbOK=false;
+let VB=[],NR=[],ND=[],NS=[],TREE=[],vbOK=false;
 const openD=new Set(),openB=new Set(),junk=k=>!k||/^(na|nil|none|unspecified|other|others|unknown)$/.test(k);
 const secName=r=>place(sec(r))||String(sec(r)||'').replace(/_/g,' ').trim();
 /* Expected = 30 districts, plus every block (meeting + field visit data) and every sector (meeting data) ever seen. Reported = found under the current filters. */
@@ -106,6 +106,7 @@ bl.forEach(([bkey,b])=>{const all=[...b.S.values()],no=all.filter(s=>!s.x.length
 if(!openD.has(dkey))return;
 rows+='<tr class="l1"><td>'+(all.length?tog(id,openB,b.name):esc(b.name))+'</td>'+nums(b.x)+'<td>—</td>'+of(all.length-no.length,all.length)+'<td>'+last(b.x)+'</td></tr>';
 if(openB.has(id))[...b.S].sort(order).forEach(([,s])=>rows+='<tr class="l2"><td>'+esc(s.name)+'</td>'+nums(s.x)+'<td>—</td><td>—</td><td>'+last(s.x)+'</td></tr>')})});
+TREE=want.map(([,d])=>({name:d.name,std:d.std,x:d.x,B:blocks(d).map(x=>x[1])}));
 NR.sort((a,b)=>b[1]-a[1]);NS.sort((a,b)=>a[0].localeCompare(b[0])||a[1].localeCompare(b[1]));
 const nd=want.filter(x=>x[1].std).length,all=want.flatMap(x=>x[1].x);
 $('tm').innerHTML='<table><tr>'+['District / Block / Sector','Reports','Sector mtgs','Block mtgs','District mtgs','Monitors','Blocks reported','Sectors reported','Last date'].map(h=>'<th>'+h+'</th>').join('')+'</tr>'+rows+'<tr class="t"><td>Total</td>'+nums(all)+of(nb-nbm,nb)+of(ns-nsm,ns)+'<td>'+last(all)+'</td></tr></table>';
@@ -121,17 +122,112 @@ const nrSheet=()=>[['Type','District','Block','Sector'],...ND.map(d=>['District'
 function records(){const q=$('q').value.toLowerCase();found=V.filter(r=>!q||rec(r).join(' ').toLowerCase().includes(q)).sort((a,b)=>String(b.cdate).localeCompare(a.cdate));const n=Math.max(1,Math.ceil(found.length/50));page=Math.min(Math.max(page,0),n-1);$('pg').textContent=(page+1)+' / '+n;$('rc').innerHTML=table([[...COLS,''],...found.slice(page*50,page*50+50).map(rec)],true)}
 $('rc').onclick=e=>{const n=e.target.dataset.n;if(n==null)return;const r=found[page*50+ +n];$('dlg').innerHTML=table([['Field','Value'],...Object.entries(r).filter(x=>x[0]!=='id')])+'<form method="dialog"><button>Close</button></form>';$('dlg').showModal()};
 $('q').oninput=()=>{page=0;records()};$('pv').onclick=()=>{page--;records()};$('nx').onclick=()=>{page++;records()};
-const safe=a=>a.map(r=>r.map(v=>/^[=+\-@]/.test(v)?"'"+v:v??''));
-const save=(name,blob)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click()};
-const book=sheets=>{const wb=XLSX.utils.book_new();sheets.forEach(([n,a])=>{const w=XLSX.utils.aoa_to_sheet(a);w['!cols']=a[0].map(()=>({wch:18}));XLSX.utils.book_append_sheet(wb,w,n.replace(/[\\\/?*\[\]:]/g,' ').slice(0,31))});return wb};
-const current=()=>({'Filtered reports':[COLS,...V.map(rec)],Matrix:MX,Monitors:MT,'Not reported':nrSheet()})[$('set').value];
-const need=f=>()=>V.length?f():alert('No data for these filters.');
-$('bC').onclick=need(()=>save('meetings.csv',new Blob(['\ufeff'+safe(current()).map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n')])));
-$('bX').onclick=need(()=>XLSX.writeFile(book([[$('set').value,current()]]),'meetings.xlsx'));
-$('bD').onclick=need(()=>XLSX.writeFile(book([['District report',matrix(V)]]),'district_report.xlsx'));
-$('bB').onclick=need(()=>XLSX.writeFile(book([['Block report',matrix(V,true)]]),'block_report.xlsx'));
-$('bBD').onclick=need(()=>XLSX.writeFile(book(grp(V,r=>r.district).map(([d,x])=>[d,matrix(x,true)])),'block_report_by_district.xlsx'));
-$('bZ').onclick=need(async()=>{const z=new JSZip();grp(V,r=>r.district).forEach(([d,x])=>z.file(d.replace(/\W+/g,'_')+'.xlsx',XLSX.write(book([['Block report',matrix(x,true)]]),{type:'array',bookType:'xlsx'})));save('block_reports.zip',await z.generateAsync({type:'blob'}))});
+const safe=a=>a.map(r=>r.map(v=>typeof v==='string'&&/^[=+\-@]/.test(v)?"'"+v:v??''));
+const csvCell=v=>{v=String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+const toCSV=a=>'\ufeff'+safe(a).map(r=>r.map(csvCell).join(',')).join('\r\n');
+const saveBlob=(name,blob)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)};
+const XL_MIME='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+let _xj=null;
+const loadExcelJS=()=>typeof ExcelJS!=='undefined'?Promise.resolve(true):(_xj||(_xj=new Promise(res=>{const t=document.createElement('script');t.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';t.onload=()=>res(true);t.onerror=()=>{_xj=null;res(false)};document.head.appendChild(t)})));
+async function saveXlsx(name,sheets,asBlob){
+ const ok=await loadExcelJS();
+ if(!ok){if(typeof XLSX==='undefined')return alert('XLSX library not loaded (needs internet once).');
+  const wb=XLSX.utils.book_new();sheets.forEach(s=>{const ws=XLSX.utils.aoa_to_sheet(s.a);if(s.w)ws['!cols']=s.w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,s.n)});
+  const fb=new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:XL_MIME});return asBlob?fb:saveBlob(name,fb)}
+ const fill=c=>({type:'pattern',pattern:'solid',fgColor:{argb:c}}),thin={style:'thin',color:{argb:'FFE5E7EB'}},bd={top:thin,left:thin,bottom:thin,right:thin};
+ const wb=new ExcelJS.Workbook();wb.creator='SamMPurna';wb.created=new Date();
+ sheets.forEach(s=>{
+  const ws=wb.addWorksheet(String(s.n).replace(/[\\/?*[\]:]/g,' ').slice(0,31),{properties:{tabColor:{argb:s.tab||'FF7C3AED'}},views:[{showGridLines:false}]}),a=s.a;
+  if(s.kind==='notes'){ws.getColumn(1).width=(s.w&&s.w[0])||100;ws.pageSetup={paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,margins:{left:.4,right:.4,top:.5,bottom:.6,header:.25,footer:.3},orientation:'portrait'};ws.headerFooter={oddFooter:'&L&8SamMPurna&C&8Page &P of &N&R&8&D'};
+   a.forEach((r,i)=>{const x=ws.addRow(r),c=x.getCell(1);if(i===0){c.font={bold:true,size:14,color:{argb:'FFFFFFFF'}};c.fill=fill('FF4C1D95');c.alignment={vertical:'middle',indent:1};x.height=26}
+    else{c.alignment={wrapText:true,vertical:'top',indent:1};c.font={size:11,color:{argb:'FF374151'}};c.border={bottom:thin}}});return}
+  const nc=a[0].length,big=a.length>5000;let hr=1;
+  if(s.title){ws.addRow([s.title]);ws.addRow([s.sub||'']);
+   if(nc>1){ws.mergeCells(1,1,1,nc);ws.mergeCells(2,1,2,nc)}
+   const t=ws.getCell(1,1),u=ws.getCell(2,1);t.font={bold:true,size:15,color:{argb:'FFFFFFFF'}};t.fill=fill('FF4C1D95');t.alignment={vertical:'middle',indent:1};ws.getRow(1).height=30;
+   u.font={italic:true,size:10,color:{argb:'FF6B7280'}};u.alignment={vertical:'middle',indent:1};u.fill=fill('FFF5F3FF');ws.getRow(2).height=20;hr=3}
+  const h=ws.addRow(a[0]);h.height=46;
+  h.eachCell({includeEmpty:true},c=>{c.font={bold:true,color:{argb:'FFFFFFFF'},size:11};c.fill=fill('FF6D28D9');c.alignment={horizontal:'center',vertical:'middle',wrapText:true};c.border={top:thin,left:thin,bottom:{style:'medium',color:{argb:'FFFB923C'}},right:thin}});
+  const hd=a[0].map(x=>String(x)),w=hd.map((x,i)=>{if(s.w&&s.w[i])return s.w[i];let m=Math.min(x.length*1.15+3,34);for(let r=1;r<Math.min(a.length,400);r++){const l=String(a[r][i]==null?'':a[r][i]).length;if(l>m)m=l}return Math.max(9,Math.min(m+2,48))});
+  w.forEach((x,i)=>ws.getColumn(i+1).width=x);
+  h.height=Math.max(30,Math.min(96,15*Math.max(...hd.map((x,i)=>Math.ceil(x.length/Math.max(4,w[i]-1))))+8));
+  ws.pageSetup={paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,margins:{left:.4,right:.4,top:.5,bottom:.6,header:.25,footer:.3},orientation:'landscape',printTitlesRow:hr+':'+hr};ws.headerFooter={oddFooter:'&L&8SamMPurna&C&8Page &P of &N&R&8&D'};
+  const body=a.slice(1),hasTot=body.length&&/^total$/i.test(String(body[body.length-1][0])),lastData=hr+body.length-(hasTot?1:0);
+  if(big)ws.addRows(body);
+  else body.forEach((row,i)=>{const x=ws.addRow(row),tot=hasTot&&i===body.length-1;
+   x.eachCell({includeEmpty:true},(c,ci)=>{const v=c.value,num=typeof v==='number';c.border=bd;c.alignment={vertical:'top',horizontal:num?'right':'left',wrapText:w[ci-1]>=26};
+    if(num)c.numFmt=Number.isInteger(v)?'#,##0':(/lat|lon/i.test(hd[ci-1])?'0.00':'0.0');
+    if(i%2)c.fill=fill('FFF5F3FF');
+    if(String(hd[ci-1])==='Status'){if(v==='Reported'){c.font={bold:true,color:{argb:'FF166534'}};c.fill=fill('FFDCFCE7');c.alignment={horizontal:'center',vertical:'top'}}else if(v==='Not reported'){c.font={bold:true,color:{argb:'FF991B1B'}};c.fill=fill('FFFEE2E2');c.alignment={horizontal:'center',vertical:'top'}}}
+    if(/not reported \(names\)/i.test(hd[ci-1])&&v)c.font={color:{argb:'FF991B1B'}};
+    if(/^blocks reported \(names\)/i.test(hd[ci-1])&&v)c.font={color:{argb:'FF166534'}};
+    if(tot){c.font={bold:true};c.fill=fill('FFEDE9FE');c.border={top:{style:'medium',color:{argb:'FF6D28D9'}},bottom:{style:'medium',color:{argb:'FF6D28D9'}},left:thin,right:thin}}})});
+  if(!big&&lastData>hr)hd.forEach((x,i)=>{if(/%/.test(x))ws.addConditionalFormatting({ref:ws.getCell(hr+1,i+1).address+':'+ws.getCell(lastData,i+1).address,rules:[{type:'colorScale',cfvo:[{type:'num',value:0},{type:'num',value:50},{type:'num',value:100}],color:[{argb:'FFFCA5A5'},{argb:'FFFDE68A'},{argb:'FF86EFAC'}]}]})});
+  ws.views=[{state:'frozen',ySplit:hr,xSplit:s.freezeCols||0,showGridLines:false}];
+  if(lastData>hr)ws.autoFilter={from:{row:hr,column:1},to:{row:lastData,column:nc}};
+  if(s.big){const nn=a.length,rh=Math.max(24,Math.min(50,Math.floor(640/(nn+2)))),fs=rh>=40?16:rh>=28?14:12;ws.eachRow((row,rn)=>{if(rn>=hr){if(rn>hr)row.height=rh;row.eachCell({includeEmpty:true},c=>{c.font=Object.assign({},c.font,{size:fs});c.alignment=Object.assign({},c.alignment,{vertical:'middle'})})}})}
+  ws.pageSetup={orientation:s.orient||'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:hr+':'+hr,paperSize:9,horizontalCentered:true,margins:{left:.5,right:.5,top:.6,bottom:.7,header:.3,footer:.3}};
+  ws.headerFooter={oddFooter:'&LSamMPurna&C&A&RPage &P of &N'}});
+ const xb=new Blob([await wb.xlsx.writeBuffer()],{type:XL_MIME});return asBlob?xb:saveBlob(name,xb)}
+const slug=s=>String(s).trim().replace(/[^\w]+/g,'_').replace(/^_+|_+$/g,''),today=()=>new Date().toISOString().slice(0,10),isState=()=>S.user.role==='state';
+const picked=()=>FIL.map((f,i)=>[f[0],$('x'+i).value]).filter(x=>x[1]);
+const range=()=>($('from').value||$('to').value)?($('from').value||'start')+'_to_'+($('to').value||'latest'):'';
+const tail=()=>[$('x0').value?'':isState()?'state':slug(String(S.user.district).split('|')[0]).toLowerCase(),...picked().map(x=>slug(x[1])),range()].filter(Boolean).join('_');
+const fname=(base,ext)=>[base,tail(),today()].filter(Boolean).join('_')+'.'+ext;
+const filtDesc=()=>{const p=picked().map(x=>x[0]+': '+x[1]);if(range())p.push(range().replace(/_/g,' '));return(isState()?'State view':'District: '+S.user.district)+' · Generated '+today()+' · '+(p.length?'Filters: '+p.join(' · '):'No filters (all data)')};
+const T='SamMPurna · ',NOTE=rows=>({n:'Notes',a:[['Notes'],...rows.map(x=>[x])],w:[100],kind:'notes',tab:'FF9CA3AF'});
+/* Minimum = 1 meeting per month at each level: per sector, per block and per district. */
+const PM=1;
+function period(){const all=A.map(r=>String(r.cdate||'')).filter(x=>/^\d{4}-\d\d/.test(x)).sort(),f=$('from').value||all[0]||today(),t=$('to').value||all[all.length-1]||today();
+const months=Math.max(1,(+t.slice(0,4)-+f.slice(0,4))*12+(+t.slice(5,7)-+f.slice(5,7))+1);return{f,t,months,min:PM*months,lab:months+' month'+(months>1?'s':'')}}
+const byName=(a,b)=>a.name.localeCompare(b.name),lvl=(x,l)=>x.filter(r=>r.report_level===l).length,lastDate=x=>x.map(r=>r.cdate).filter(Boolean).sort().pop()||'';
+const tree=()=>TREE.map(d=>({...d,B:[...d.B].sort(byName).map(b=>({...b,S:[...b.S.values()].sort(byName)}))})).sort(byName);
+const PERIOD=p=>'Minimum = '+PM+' meeting per month for each sector, block and district. Period '+p.f+' to '+p.t+' = '+p.lab+' (calendar months touched).';
+const KNOWN='Blocks listed are those found in meeting or field visit data. Sectors listed are those that have sent at least one meeting report. A block or sector that has never appeared cannot be listed.';
+const FOLLOW='Counts follow the filters selected in the app. A Level filter leaves the other levels at 0.';
+function trackA(){const a=[['District','Block','Sector','Reports','Sector meetings','Block meetings','District meetings','Monitors','Status','Last date']];
+const add=(d,b,s,x)=>a.push([d,b,s,x.length,lvl(x,'sector'),lvl(x,'block'),lvl(x,'district'),uniq(x.map(r=>r.name1)).length,x.length?'Reported':'Not reported',lastDate(x)]);
+tree().forEach(d=>{add(d.name,'','',d.x);d.B.forEach(b=>{add(d.name,b.name,'',b.x);b.S.forEach(s=>add(d.name,b.name,s.name,s.x))})});return a}
+const SETS={'Filtered reports':['reports',()=>[COLS,...V.map(rec)]],Matrix:['matrix',trackA],'Indicator compliance':['compliance',()=>MX],Monitors:['monitors',()=>MT],'Not reported':['not_reported',()=>nrSheet()]};
+function dl(ext){const k=$('set').value,[slugK,get]=SETS[k],a=get(),name=fname('meetings_'+slugK,ext);
+if(ext==='csv')return saveBlob(name,new Blob([toCSV(a)],{type:'text/csv;charset=utf-8'}));
+return saveXlsx(name,[{n:k,a,title:T+'Meeting tracking: '+k.toLowerCase(),sub:filtDesc()}])}
+function distReport(){const p=period(),ds=tree(),SUB=filtDesc();
+const sum=[['District','Blocks in district','Blocks reported','Blocks not reported','Total reports','Blocks reported (names)','Blocks not reported (names)','Known sectors','Sectors reported','Sectors not reported']],
+lv=[['District','Level','Expected meetings','Actual meetings','Shortfall','% of expected']],det=[['District','Block','Reports','Status','Known sectors','Sectors reported','Last date (in filter)']],
+sec=[['District','Block','Sector','Reports','Status','Last date (in filter)']],nb=[['District','Block']],ns=[['District','Block','Sector']],tot=[0,0,0,0,0,0];
+ds.forEach(d=>{const yes=d.B.filter(b=>b.x.length),no=d.B.filter(b=>!b.x.length),secs=d.B.flatMap(b=>b.S),got=secs.filter(s=>s.x.length).length;
+sum.push([d.name,d.B.length,yes.length,no.length,d.x.length,yes.map(b=>b.name).join(', '),no.map(b=>b.name).join(', '),secs.length,got,secs.length-got]);
+[d.B.length,yes.length,no.length,d.x.length,secs.length,got].forEach((v,i)=>tot[i]+=v);
+[['Sector',secs.length,'sector'],['Block',d.B.length,'block'],['District',d.std?1:0,'district']].forEach(([n,units,l])=>{const e=units*p.min,a=lvl(d.x,l);lv.push([d.name,n,e,a,Math.max(0,e-a),e?Math.round(1000*a/e)/10:''])});
+d.B.forEach(b=>{det.push([d.name,b.name,b.x.length,b.x.length?'Reported':'Not reported',b.S.length,b.S.filter(s=>s.x.length).length,lastDate(b.x)]);if(!b.x.length)nb.push([d.name,b.name]);
+b.S.forEach(s=>{sec.push([d.name,b.name,s.name,s.x.length,s.x.length?'Reported':'Not reported',lastDate(s.x)]);if(!s.x.length)ns.push([d.name,b.name,s.name])})})});
+sum.push(['TOTAL',tot[0],tot[1],tot[2],tot[3],'','',tot[4],tot[5],tot[4]-tot[5]]);
+const sh=(n,a,title,o)=>({n,a,title:T+title,sub:SUB,freezeCols:1,...o});
+return saveXlsx(fname('meeting_district_block_report','xlsx'),[
+sh('District summary',sum,'District report: block and sector coverage',{w:[20,11,11,11,11,34,34,11,11,11]}),
+sh('Level-wise',lv,'Expected vs actual meetings by level',{tab:'FFF97316'}),
+sh('Block detail',det,'Block-wise reporting status',{tab:'FF6366F1'}),sh('Sector detail',sec,'Sector-wise reporting status',{tab:'FF0F766E'}),
+sh('Blocks not reported',nb,'Blocks not reported',{tab:'FFEF4444'}),sh('Sectors not reported',ns,'Sectors not reported',{tab:'FFEF4444'}),
+sh('Indicator compliance',matrix(V),'Indicator compliance by district'),
+NOTE([FOLLOW,PERIOD(p),KNOWN])])}
+function blockCalc(){const p=period(),head=['Minimum block meetings ('+p.lab+')','Block meetings done','Minimum sector meetings ('+p.lab+')','Sector meetings done'];
+const groups=tree().filter(d=>d.B.length).map(d=>({name:d.name,rows:d.B.map(b=>[b.name,p.min,lvl(b.x,'block'),b.S.length*p.min,lvl(b.x,'sector')])}));
+const sums=rows=>[1,2,3,4].map(i=>rows.reduce((s,r)=>s+r[i],0));
+const all=groups.flatMap(g=>g.rows),blk=[['District','Block',...head],...groups.flatMap(g=>g.rows.map(r=>[g.name,...r])),['TOTAL','',...sums(all)]];
+const dt=[['District','Blocks',...head],...groups.map(g=>[g.name,g.rows.length,...sums(g.rows)]),['TOTAL',all.length,...sums(all)]];
+return{groups,sums,head,blk,dt,SUB:filtDesc()+' · '+PM+' meeting per month x '+p.lab,note:NOTE([PERIOD(p),FOLLOW,KNOWN])}}
+const bSheet=(c,g)=>({a:[['Block',...c.head],...g.rows,['TOTAL',...c.sums(g.rows)]],w:[34,20,16,20,16],orient:'portrait',title:T+'Block-wise meetings: '+g.name,sub:c.SUB,freezeCols:1});
+function blockReport(byDist){if(byDist&&!isState())return;const c=blockCalc();if(!c.groups.length)return alert('No blocks to report for these filters.');
+const dt={n:'District totals',a:c.dt,w:[22,10,20,16,20,16],title:T+'District totals: minimum vs meetings done',sub:c.SUB,tab:'FFF97316',freezeCols:1};
+const sheets=byDist?[dt,...c.groups.map(g=>({n:g.name,tab:'FF6366F1',...bSheet(c,g)})),c.note]:[{n:'Block-wise meetings',a:c.blk,w:[22,28,20,16,20,16],title:T+'Block-wise meetings per district',sub:c.SUB,freezeCols:1},dt,c.note];
+return saveXlsx(fname('meeting_block_report'+(byDist?'_by_district':''),'xlsx'),sheets)}
+async function blockReportZip(){if(!isState())return;const c=blockCalc();if(!c.groups.length)return alert('No blocks to report for these filters.');
+if(typeof JSZip==='undefined')return alert('ZIP library could not load (needs internet once).');
+$('msg').textContent='Building '+c.groups.length+' district files…';const zip=new JSZip();
+for(const g of c.groups){const fn=['meeting_block_report',slug(g.name),range(),today()].filter(Boolean).join('_')+'.xlsx';zip.file(fn,await saveXlsx(fn,[{n:'Block-wise meetings',...bSheet(c,g)},c.note],true))}
+saveBlob(fname('meeting_block_reports_by_district','zip'),await zip.generateAsync({type:'blob',compression:'DEFLATE'}));$('msg').textContent='Downloaded '+c.groups.length+' district files in one ZIP.'}
+$('bC').onclick=()=>dl('csv');$('bX').onclick=()=>dl('xlsx');$('bD').onclick=distReport;$('bB').onclick=()=>blockReport(false);$('bBD').onclick=()=>blockReport(true);$('bZ').onclick=blockReportZip;
 const TABS=['Overview','District / Block Matrix','Monitors','Admin','Records','Summary'];
 function show(n){TABS.forEach((t,i)=>{$('s'+i).className=i===n?'on':'';$('nav').children[i]?.classList.toggle('on',i===n)})}
 $('nav').innerHTML=TABS.map(t=>'<button>'+t+'</button>').join('');[...$('nav').children].forEach((b,i)=>b.onclick=()=>show(i));show(0);
