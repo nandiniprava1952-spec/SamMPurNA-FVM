@@ -131,3 +131,6 @@ After pasting the new Code.gs and deploying a **New version**, run **backfillMem
 
 ## BPHO / Medical Superintendent
 The designation code `BPHO`, the old "BPHO (Medical Supervisor)" and anything typed under "other" that says "Superintendent" now all show as **BPHO or Medical Superintendent** (the form's own wording). Rows already in the Sheet are relabelled on the fly when the app loads, so no re-upload is needed; just paste the new Code.gs and deploy a New version.
+
+## Pause / resume the ODK sync
+Admin tab (State) > Cloud data has a **⏸ Pause ODK sync** button (it turns into **▶ Resume ODK sync**). While paused the 15-minute timer does nothing and the status line shows "ODK sync is PAUSED". Nothing is lost: submissions wait in ODK Central and the next run after Resume pulls everything that arrived meanwhile. You can also run **odkPause** / **odkResume** from the Apps Script editor.

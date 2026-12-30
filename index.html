@@ -200,7 +200,7 @@ th,td{padding:8px 8px;font-size:12.5px}
 <div class="c w rcW" style="padding:0"><table id="rcT"></table></div>
 <div style="display:flex;gap:10px;align-items:center;justify-content:center"><button class="btn" id="rcPrev">‹ Prev</button><span class="mut" id="rcPg"></span><button class="btn" id="rcNext">Next ›</button></div></div>
 <div class="v" id="v4">
-  <div class="c"><h2>Cloud data</h2><div id="cloudInfo" class="mut"></div><div id="odkInfo" class="mut" style="margin-top:6px"></div>
+  <div class="c"><h2>Cloud data</h2><div id="cloudInfo" class="mut"></div><div id="odkInfo" class="mut" style="margin-top:6px"></div><div style="margin-top:6px"><button class="btn" id="odkPause" hidden>⏸ Pause ODK sync</button></div>
     <div class="row"><button class="btn" id="fsync">Force full re-download</button></div>
     <div class="row"><label class="up" id="upW" hidden>⬆ Upload CSV / XLSX<input type="file" id="up" accept=".csv,.xlsx,.xls" hidden></label><label class="up" id="phW" hidden>📷 Upload photos ZIP<input type="file" id="phF" accept=".zip,application/zip" hidden></label></div>
     <div class="mut">New CSV / XLSX uploads are added and duplicates are skipped. The photos ZIP is the export's <b>media</b> folder; photos already uploaded are skipped.</div>
@@ -729,15 +729,18 @@ $('phF').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!
   bar.style.width='100%';info.innerHTML=`Done: <b>${(todo.length-fail.length).toLocaleString()}</b> uploaded, ${have.size.toLocaleString()} were already there`+(fail.length?`, <span style="color:var(--bad)">${fail.length} failed</span>: `+esc(fail.slice(0,5).join('; '))+(fail.length>5?' …':'')+'. Re-select the same ZIP to retry only the failed ones.':'.')}
  catch(x){info.textContent='Photo upload failed: '+(/Unknown action/.test(x.message)?'deploy the latest Code.gs (Deploy → New version) first.':x.message)}};
 let users=[];
+let odkPaused=false;
 async function loadOdk(){const el=$('odkInfo');if(!el||!isState())return;
- try{const j=await api('odk_status');if(!j.configured){el.textContent='ODK sync: not set up yet (see SETUP.md)';return}
+ try{const j=await api('odk_status');odkPaused=!!j.paused;const pb=$('odkPause');pb.hidden=!j.configured;pb.textContent=odkPaused?'▶ Resume ODK sync':'⏸ Pause ODK sync';if(!j.configured){el.textContent='ODK sync: not set up yet (see SETUP.md)';return}
   const s=j.stats||{},fm=iso=>{const d=new Date(iso),n=new Date();return d.toDateString()===n.toDateString()?d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):d.toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})};
-  if(!s.lastRun){el.textContent='ODK sync: set up, waiting for the first run'+(j.scheduled===false?' (timer not installed: run odkInstallTrigger)':'');return}
-  const n=v=>Number(v||0).toLocaleString();let h='Last ODK sync: <b>'+fm(s.lastRun)+'</b> · '+n(s.today)+' added today · '+n(s.total)+' total from ODK';
+  const pz=odkPaused?'<span style="color:#f59e0b">⏸ ODK sync is PAUSED since '+fm(j.paused)+'. New reports stay in ODK Central and are pulled in when you resume.</span><br>':'';
+  if(!s.lastRun){el.innerHTML=pz+'ODK sync: set up, waiting for the first run'+(j.scheduled===false?' (timer not installed: run odkInstallTrigger)':'');return}
+  const n=v=>Number(v||0).toLocaleString();let h=pz+'Last ODK sync: <b>'+fm(s.lastRun)+'</b> · '+n(s.today)+' added today · '+n(s.total)+' total from ODK';
   if(s.lastAddedAt)h+='<br>Last new reports: '+fm(s.lastAddedAt)+' ('+n(s.lastNew)+' reports)';
   if(s.lastError)h+='<br><span style="color:var(--bad)">Last run failed: '+esc(s.lastError)+'</span>';
-  else if(Date.now()-new Date(s.lastRun)>45*60000)h+='<br><span style="color:var(--bad)">No sync for over 45 minutes: check the timer in Apps Script → Triggers.</span>';
+  else if(!odkPaused&&Date.now()-new Date(s.lastRun)>45*60000)h+='<br><span style="color:var(--bad)">No sync for over 45 minutes: check the timer in Apps Script → Triggers.</span>';
   el.innerHTML=h}catch(x){el.textContent=/Unknown action/.test(x.message)?'ODK status needs the latest Code.gs (Deploy → New version)':'ODK status unavailable'}}
+$('odkPause').onclick=async()=>{const want=!odkPaused;if(want&&!confirm('Pause the ODK sync? New reports stay in ODK Central and are pulled in when you resume.'))return;const b=$('odkPause');b.disabled=true;try{await api('odk_pause',{paused:want});toast(want?'ODK sync paused':'ODK sync resumed: next pull within 15 minutes')}catch(x){alert('Could not change the ODK sync: '+(x.message||x))}b.disabled=false;loadOdk()};
 setInterval(()=>{if($('v4').classList.contains('on')&&!document.hidden)loadOdk()},60000);
 async function openAdmin(){cloudInfo();loadOdk();$('dl').innerHTML=L.dist.map(d=>`<option value="${esc(d)}">`).join('');await loadUsers()}
 async function loadUsers(){try{const j=await api('users');if(!Array.isArray(j.users))throw new Error('Server sent no user list'+(j.error?': '+j.error:'')+'. Deploy the latest Code.gs as a New version (Deploy → Manage deployments → Edit → New version).');users=j.users;
