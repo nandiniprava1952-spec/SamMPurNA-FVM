@@ -124,3 +124,10 @@ The form (`field_visit_tool.xlsx`) takes `designation1` from `designation1.csv` 
 3. Anything not recognised (place names, "VHSND", etc.) stays **Other**. The original text is still in the visit's full details.
 
 The rules are the `DZ_FIX` (code → name) and `DZ_RULES` (free text → name) tables in `index.html` and `backend/Code.gs`; edit them in both places to rename or merge a designation. Visits already stored in the cloud keep their old label until re-uploaded with **Replace all**.
+
+## Designation filter includes team members
+The Designation filter, the Top designations chart and the District report's designation counts now count a visit under **every** designation on it (lead + team members). Member designations are kept in a new Visits column (M, "MemberDesig"), in the same order as the Members column.
+After pasting the new Code.gs and deploying a **New version**, run **backfillMembers** once (again if it says "Stopped") to fill it for visits already in the Sheet. New uploads and the ODK sync fill it automatically.
+
+## BPHO / Medical Superintendent
+The designation code `BPHO`, the old "BPHO (Medical Supervisor)" and anything typed under "other" that says "Superintendent" now all show as **BPHO or Medical Superintendent** (the form's own wording). Rows already in the Sheet are relabelled on the fly when the app loads, so no re-upload is needed; just paste the new Code.gs and deploy a New version.

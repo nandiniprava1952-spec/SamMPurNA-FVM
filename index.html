@@ -244,6 +244,9 @@ const API_URL='https://script.google.com/macros/s/AKfycbyzsE_0MpXqvDLzq8oaZ_mwGx
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const EMPTY=()=>({dist:[],blk:[],vtype:[],level:[],desig:[],team:[],name:[],date:[]});
+let dIdx={};
+function DSX(r){const a=[r[4]];if(r[12]){for(const l of String(r[12]).split('|')){const i=dIdx[l];if(i!==undefined&&a.indexOf(i)<0)a.push(i)}}return a}
+const memTxt=r=>{const n=String(r[11]||'').split('|'),d=String(r[12]||'').split('|');return n.map((x,i)=>x+(d[i]?' ('+d[i]+')':'')).join(', ')};
 function PRS(r){const a=[L.name[r[6]]];if(r[11])String(r[11]).split('|').forEach(x=>{if(x)a.push(x)});return a}
 let S=null,L=EMPTY(),R=[],ver='',meta={},staged=null;
 const isState=()=>S&&S.user.role==='state';
@@ -323,7 +326,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S)sync(fa
 function fillBlk(){const di=$('dist').value,prev=$('bk').value,set=new Set();R.forEach(r=>{if(di===''||r[1]==di)set.add(r[9])});const ids=[...set].sort((a,b)=>String(L.blk[a]).localeCompare(String(L.blk[b])));$('bk').innerHTML='<option value="">All blocks</option>'+ids.map(i=>`<option value="${i}">${esc(L.blk[i])}</option>`).join('');if(prev!==''&&set.has(+prev))$('bk').value=prev}
 const fill=(id,a,all)=>{$(id).innerHTML=`<option value="">${all}</option>`+a.map((v,i)=>`<option value="${i}">${esc(v)}</option>`).join('')};
 let dates=[],F0='',F1='';
-function setup(){fill('dist',L.dist,'All districts');fill('vt',L.vtype,'All types');fill('lv',L.level,'All levels');fill('ds',L.desig,'All designations');fill('tm',L.team,'All teams');fillBlk();
+function setup(){dIdx={};L.desig.forEach((l,i)=>{dIdx[l]=i});fill('dist',L.dist,'All districts');fill('vt',L.vtype,'All types');fill('lv',L.level,'All levels');fill('ds',L.desig,'All designations');fill('tm',L.team,'All teams');fillBlk();
   dates=L.date.filter(x=>x!=='na');F0=dates[0]||'';F1=dates[dates.length-1]||'';$('from').value=F0;$('to').value=F1}
 const cnt=(rows,k,n)=>{const a=new Array(n).fill(0);rows.forEach(r=>a[r[k]]++);return a};
 const topN=(a,l,n)=>a.map((v,i)=>[l[i],v]).filter(x=>x[1]).sort((x,y)=>y[1]-x[1]).slice(0,n);
@@ -337,7 +340,7 @@ function mk(id,type,lab,dat,col,opt={}){const cl=type==='doughnut'?PAL:col;
 let cur=[],mxA=[],mtA=[],open_=new Set(),rcA=[];
 function render(){if(!S)return;
   const f=$('from').value,t=$('to').value,di=$('dist').value,vt=$('vt').value,lv=$('lv').value,ds=$('ds').value,bk=$('bk').value,tm=$('tm').value,st=isState();
-  const rows=cur=R.filter(r=>{const d=L.date[r[0]];return(!f||d>=f)&&(!t||d<=t)&&(di===''||r[1]==di)&&(vt===''||r[2]==vt)&&(lv===''||r[3]==lv)&&(ds===''||r[4]==ds)&&(bk===''||r[9]==bk)&&(tm===''||r[5]==tm)});
+  const rows=cur=R.filter(r=>{const d=L.date[r[0]];return(!f||d>=f)&&(!t||d<=t)&&(di===''||r[1]==di)&&(vt===''||r[2]==vt)&&(lv===''||r[3]==lv)&&(ds===''||DSX(r).some(i=>i==ds))&&(bk===''||r[9]==bk)&&(tm===''||r[5]==tm)});
   const n=rows.length,mons=new Set(),dists=new Set(),days=new Set();let geo=0,team=0;
   rows.forEach(r=>{PRS(r).forEach(x=>mons.add(x));dists.add(r[1]);days.add(r[0]);if(r[7])geo++;if(L.team[r[5]]!=='individual')team++});
   $('vw').innerHTML=`Viewing: <b>${st?'State'+(di!==''?' · '+esc(L.dist[di]):''):'District · '+esc(S.user.district)}</b> · ${n.toLocaleString()} of ${R.length.toLocaleString()} visits`;
@@ -346,7 +349,7 @@ function render(){if(!S)return;
   mk('c1','line',ks.map(i=>L.date[i]),ks.map(i=>by[i]),'#fb923c');
   let a=topN(cnt(rows,2,L.vtype.length),L.vtype,8);mk('c2','doughnut',a.map(x=>x[0]),a.map(x=>x[1]));
   a=topN(cnt(rows,3,L.level.length),L.level,8);mk('c3','bar',a.map(x=>x[0]),a.map(x=>x[1]),'#f97316');
-  a=topN(cnt(rows,4,L.desig.length),L.desig,8);mk('c4','bar',a.map(x=>x[0]),a.map(x=>x[1]),'#fbbf24',{indexAxis:'y'});
+  {const dc=new Array(L.desig.length).fill(0);rows.forEach(r=>DSX(r).forEach(i=>dc[i]++));a=topN(dc,L.desig,8)}mk('c4','bar',a.map(x=>x[0]),a.map(x=>x[1]),'#fbbf24',{indexAxis:'y'});
   const cv=$('map'),w=cv.clientWidth||600,h=340,dp=devicePixelRatio||1;cv.width=w*dp;cv.height=h*dp;const g=cv.getContext('2d');g.scale(dp,dp);
   const x0=81.3,y0=17.7,sc=Math.min(w/6.3,h/5.25),ox=(w-6.3*sc)/2;g.fillStyle='#fb923c';g.globalAlpha=.35;
   rows.forEach(r=>{if(r[7]){g.beginPath();g.arc(ox+(r[8]/100-x0)*sc,h-(r[7]/100-y0)*sc,2.2,0,6.3);g.fill()}});
@@ -410,13 +413,13 @@ window.addEventListener('online',()=>{if(GEO.q.length&&!GEO.busy)GEO.run()});
 let kf=null,rcPage=0;const PS=50;
 function renderRecords(rows){if(!$('v6').classList.contains('on'))return;
  let a=kf?rows.filter(kf.fn):rows;const q=$('rcQ').value.trim().toLowerCase();
- if(q)a=a.filter(r=>(L.name[r[6]]+' '+L.dist[r[1]]+' '+L.blk[r[9]]+' '+L.vtype[r[2]]+' '+L.desig[r[4]]+' '+L.level[r[3]]+' '+GEO.name(r)+' '+(r[11]||'')).toLowerCase().includes(q));
+ if(q)a=a.filter(r=>(L.name[r[6]]+' '+L.dist[r[1]]+' '+L.blk[r[9]]+' '+L.vtype[r[2]]+' '+L.desig[r[4]]+' '+L.level[r[3]]+' '+GEO.name(r)+' '+(r[11]||'')+' '+(r[12]||'')).toLowerCase().includes(q));
  a=a.slice().sort((x,y)=>L.date[x[0]]<L.date[y[0]]?1:L.date[x[0]]>L.date[y[0]]?-1:0);
  rcA=a;const pages=Math.max(1,Math.ceil(a.length/PS));rcPage=Math.min(rcPage,pages-1);
  $('rcChip').hidden=$('rcClr').hidden=!kf;if(kf)$('rcChip').textContent='Showing: '+kf.label;
  $('rcP').textContent=a.length.toLocaleString()+' record'+(a.length===1?'':'s')+' · newest first · follows the filters above';
  $('rcPg').textContent='Page '+(rcPage+1)+' of '+pages;$('rcPrev').disabled=rcPage<=0;$('rcNext').disabled=rcPage>=pages-1;
- $('rcT').innerHTML='<tr class="hd"><th>Date</th><th>District</th><th>Block</th><th>Visit type</th><th>Level</th><th>Designation</th><th>Team</th><th>Monitor</th><th>Team members</th><th>Location</th><th></th></tr>'+(a.length?a.slice(rcPage*PS,rcPage*PS+PS).map((r,i)=>`<tr data-ri="${rcPage*PS+i}"><td data-label="Date">${esc(L.date[r[0]])}</td><td data-label="District">${esc(L.dist[r[1]])}</td><td data-label="Block">${esc(L.blk[r[9]])}</td><td data-label="Visit type">${esc(L.vtype[r[2]])}</td><td data-label="Level">${esc(L.level[r[3]])}</td><td data-label="Designation">${esc(L.desig[r[4]])}</td><td data-label="Team">${esc(L.team[r[5]])}</td><td data-label="Monitor">${esc(L.name[r[6]])}</td><td data-label="Team members">${r[11]?esc(String(r[11]).split('|').join(', ')):'<span class="mut">—</span>'}</td><td data-label="Location">${r[7]?`<span data-geo="${GEO.key(r)}"><span class="${GEO.name(r)?'':'mut'}">${esc(GEO.name(r)||'Locating…')}</span><br><small class="mut">${(r[7]/100).toFixed(2)}, ${(r[8]/100).toFixed(2)}</small></span>`:'—'}</td><td data-label="Details"><button class="btn rv">View</button></td></tr>`).join(''):'<tr><td colspan="11" class="mut">No records match.</td></tr>');GEO.want(a.slice(rcPage*PS,rcPage*PS+PS));fillMembers(a.slice(rcPage*PS,rcPage*PS+PS))}
+ $('rcT').innerHTML='<tr class="hd"><th>Date</th><th>District</th><th>Block</th><th>Visit type</th><th>Level</th><th>Designation</th><th>Team</th><th>Monitor</th><th>Team members</th><th>Location</th><th></th></tr>'+(a.length?a.slice(rcPage*PS,rcPage*PS+PS).map((r,i)=>`<tr data-ri="${rcPage*PS+i}"><td data-label="Date">${esc(L.date[r[0]])}</td><td data-label="District">${esc(L.dist[r[1]])}</td><td data-label="Block">${esc(L.blk[r[9]])}</td><td data-label="Visit type">${esc(L.vtype[r[2]])}</td><td data-label="Level">${esc(L.level[r[3]])}</td><td data-label="Designation">${esc(L.desig[r[4]])}</td><td data-label="Team">${esc(L.team[r[5]])}</td><td data-label="Monitor">${esc(L.name[r[6]])}</td><td data-label="Team members">${r[11]?esc(memTxt(r)):'<span class="mut">—</span>'}</td><td data-label="Location">${r[7]?`<span data-geo="${GEO.key(r)}"><span class="${GEO.name(r)?'':'mut'}">${esc(GEO.name(r)||'Locating…')}</span><br><small class="mut">${(r[7]/100).toFixed(2)}, ${(r[8]/100).toFixed(2)}</small></span>`:'—'}</td><td data-label="Details"><button class="btn rv">View</button></td></tr>`).join(''):'<tr><td colspan="11" class="mut">No records match.</td></tr>');GEO.want(a.slice(rcPage*PS,rcPage*PS+PS));fillMembers(a.slice(rcPage*PS,rcPage*PS+PS))}
 /* Team visits whose Members value is blank (saved before that column existed): read names 2-4 from the full details of the rows on screen and fill the column */
 const MEMTRY=new Set();
 async function fillMembers(rows){
@@ -511,7 +514,7 @@ $('rs').onclick=()=>{['dist','vt','lv','ds','tm'].forEach(i=>$(i).value='');fill
 /* ═════ export (works on GitHub Pages / installed PWA) ═════ */
 const cell=v=>{v=v==null?'':String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
 const toCSV=a=>'\ufeff'+a.map(r=>r.map(cell).join(',')).join('\r\n');
-const visitsA=()=>{const a=[['Date','District','Block','Visit type','Level','Designation','Team','Monitor','Other members','Place','Latitude','Longitude']];cur.forEach(r=>a.push([L.date[r[0]],L.dist[r[1]],L.blk[r[9]],L.vtype[r[2]],L.level[r[3]],L.desig[r[4]],L.team[r[5]],L.name[r[6]],String(r[11]||'').split('|').join(', '),GEO.name(r),r[7]?r[7]/100:'',r[8]?r[8]/100:'']));return a};
+const visitsA=()=>{const a=[['Date','District','Block','Visit type','Level','Designation','Team','Monitor','Other members','Place','Latitude','Longitude']];cur.forEach(r=>a.push([L.date[r[0]],L.dist[r[1]],L.blk[r[9]],L.vtype[r[2]],L.level[r[3]],L.desig[r[4]],L.team[r[5]],L.name[r[6]],memTxt(r),GEO.name(r),r[7]?r[7]/100:'',r[8]?r[8]/100:'']));return a};
 const SETS={visits:['Visits',visitsA],matrix:['Matrix',()=>mxA],monitors:['Monitors',()=>mtA]};
 function saveBlob(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 /* ═════ styled XLSX (ExcelJS, loaded on first export; falls back to the plain SheetJS file if it cannot load) ═════ */
@@ -570,8 +573,8 @@ function distReport(){
  R.forEach(r=>{const b=r[9];if(none(b))return;(allB[r[1]]||(allB[r[1]]=new Set())).add(b);const k=r[1]+'|'+b,d=L.date[r[0]];if(!last[k]||d>last[k])last[k]=d});
  cur.forEach(r=>{const b=r[9];if(none(b))return;const k=r[1]+'|'+b;vis[k]=(vis[k]||0)+1});
  const ds=Object.keys(allB).filter(d=>di===''||d==di).sort((a,b)=>L.dist[a].localeCompare(L.dist[b]));
- const EXP=10,dsel=$('ds').value,dAll=L.desig.map((n,i)=>i).filter(i=>!/^(other|na)$/i.test(String(L.desig[i]).trim())),dl=dsel!==''?[+dsel]:dAll,expD=dl.length*EXP;
- const dv={},dd={};cur.forEach(r=>{dd[r[1]]=(dd[r[1]]||0)+1;const k=r[1]+'|'+r[4];dv[k]=(dv[k]||0)+1});
+ const leadSet=new Set(R.map(r=>r[4])),EXP=10,dsel=$('ds').value,dAll=L.desig.map((n,i)=>i).filter(i=>leadSet.has(i)&&!/^(other|na)$/i.test(String(L.desig[i]).trim())),dl=dsel!==''?[+dsel]:dAll,expD=dl.length*EXP;
+ const dv={},dd={};cur.forEach(r=>{dd[r[1]]=(dd[r[1]]||0)+1;DSX(r).forEach(i=>{const k=r[1]+'|'+i;dv[k]=(dv[k]||0)+1})});
  const sum=[['District','Blocks in district','Blocks visited','Blocks not visited','Total visits (blocks recorded)','Blocks visited (names)','Blocks not visited (names)','Designations','Expected visits ('+EXP+' per designation)']],det=[['District','Block','Visits','Status','Last visit (any time)']],nv=[['District','Block','Last visit (any time)']],dsh=[['District','Designation','Expected visits','Actual visits','Shortfall','% of expected']];
  let tb=0,tv=0,tn=0,te=0,ta=0;
  ds.forEach(d=>{const bl=[...allB[d]].sort((a,b)=>L.blk[a].localeCompare(L.blk[b]));let v=0,tot=0;const vn=[],nn=[];
@@ -581,7 +584,7 @@ function distReport(){
   dl.forEach(i=>{const a=dv[d+'|'+i]||0;dsh.push([L.dist[d],L.desig[i],EXP,a,Math.max(0,EXP-a),Math.round(1000*a/EXP)/10])});
   tb+=bl.length;tv+=v;tn+=tot;te+=expD;ta+=act});
  sum.push(['TOTAL',tb,tv,tb-tv,tn,'','','',te]);
- const note=[['Notes'],['Counts follow the filters currently selected in the app (dates, visit type, level, designation, team).'],['"Blocks in district" are all blocks that appear in any visit in the data for that district, so a block that has never had a visit recorded cannot be listed.'],['Visits with no block recorded are left out of the block counts.'],['Expected visits = '+EXP+' per designation per district. Designations counted: '+(dl.length?dl.map(i=>L.desig[i]).join(', '):'none')+' (the blank "other" group is not counted as a designation). If a Designation filter is selected, only that designation is used.'],['"Designation-wise" sheet: expected vs actual visits for each district and designation, with the shortfall. Actual visits follow the filters currently selected.']];
+ const note=[['Notes'],['Designation counts include a visit when that designation belongs to the lead monitor or to any team member.'],['Counts follow the filters currently selected in the app (dates, visit type, level, designation, team).'],['"Blocks in district" are all blocks that appear in any visit in the data for that district, so a block that has never had a visit recorded cannot be listed.'],['Visits with no block recorded are left out of the block counts.'],['Expected visits = '+EXP+' per designation per district. Designations counted: '+(dl.length?dl.map(i=>L.desig[i]).join(', '):'none')+' (the blank "other" group is not counted as a designation). If a Designation filter is selected, only that designation is used.'],['"Designation-wise" sheet: expected vs actual visits for each district and designation, with the shortfall. Actual visits follow the filters currently selected.']];
  const sh=[],T='SamMPurna · ',SUB=filtDesc(),add=(n,a,w,o)=>sh.push(Object.assign({n,a,w},o||{}));
  add('District summary',sum,[20,9,9,10,13,34,34,26,11],{title:T+'District report: block coverage & expected visits',sub:SUB,freezeCols:1});add('Designation-wise',dsh,[22,32,14,14,12,13],{title:T+'Expected vs actual visits by designation',sub:SUB,tab:'FFF97316',freezeCols:1});add('Block detail',det,[22,28,10,14,20],{title:T+'Block-wise visit status',sub:SUB,tab:'FF6366F1',freezeCols:1});add('Not visited',nv,[22,28,20],{title:T+'Blocks not visited',sub:SUB,tab:'FFEF4444'});add('Notes',note,[100],{kind:'notes',tab:'FF9CA3AF'});
  const tag=isState()?'state':S.user.district.toLowerCase().replace(/\W+/g,'_'),sl=s=>String(s).trim().replace(/[^\w]+/g,'_').replace(/^_+|_+$/g,''),sel=id=>{const e=$(id);return e&&e.value!==''?sl(e.selectedOptions[0].text):''},rng=($('from').value!==F0||$('to').value!==F1)?$('from').value+'_to_'+$('to').value:'';
@@ -628,16 +631,16 @@ $('bRep').onclick=()=>blockReport(false);$('bRepD').onclick=()=>blockReport(true
 
 
 /* ═════ ADMIN (State only): upload → cloud, users ═════ */
-const AL={date:['visit_detail-cdate','Date'],d1:['monitor-district1'],d2:['visit_detail-district2','District'],blk:['visit_detail-block2','Block'],b1:['monitor-block1'],vtype:['visit_detail-visit_type','Visit type'],level:['monitor-level','Level'],desig:['monitor-designation1','Designation'],od:['monitor-other_desig1','other_desig1'],team:['visit-visit_team','Team'],name:['monitor-name1','Monitor'],n2:['monitor-name2'],n3:['monitor-name3'],n4:['monitor-name4'],lat:['visit_detail-geo_location-Latitude','Latitude'],lon:['visit_detail-geo_location-Longitude','Longitude']};
+const AL={date:['visit_detail-cdate','Date'],d1:['monitor-district1'],d2:['visit_detail-district2','District'],blk:['visit_detail-block2','Block'],b1:['monitor-block1'],vtype:['visit_detail-visit_type','Visit type'],level:['monitor-level','Level'],desig:['monitor-designation1','Designation'],od:['monitor-other_desig1','other_desig1'],team:['visit-visit_team','Team'],name:['monitor-name1','Monitor'],n2:['monitor-name2'],n3:['monitor-name3'],n4:['monitor-name4'],g2:['monitor-designation2'],g3:['monitor-designation3'],g4:['monitor-designation4'],o2:['monitor-other_desig2'],o3:['monitor-other_desig3'],o4:['monitor-other_desig4'],lat:['visit_detail-geo_location-Latitude','Latitude'],lon:['visit_detail-geo_location-Longitude','Longitude']};
 /* Some ODK exports remove the group names (cdate instead of visit_detail-cdate). BARE maps those plain names back to the grouped names the app expects. */
-const BARE={};['monitor-level','monitor-name1','monitor-name2','monitor-name3','monitor-name4','monitor-designation1','monitor-district1','monitor-block1','visit-visit_team','visit_detail-cdate','visit_detail-district2','visit_detail-block2','visit_detail-visit_type','visit_detail-geo_location-Latitude','visit_detail-geo_location-Longitude','visit_detail-name_vsc','facility-name_fac','monitor-mob_no','monitor-other_desig1','monitor-dir_desig1'].concat(Object.keys(OBSL||{})).forEach(k=>{const b=k.slice(k.indexOf('-')+1);if(b&&b!==k)BARE[b]=k});
+const BARE={};['monitor-level','monitor-name1','monitor-name2','monitor-name3','monitor-name4','monitor-designation1','monitor-district1','monitor-block1','visit-visit_team','visit_detail-cdate','visit_detail-district2','visit_detail-block2','visit_detail-visit_type','visit_detail-geo_location-Latitude','visit_detail-geo_location-Longitude','visit_detail-name_vsc','facility-name_fac','monitor-mob_no','monitor-other_desig1','monitor-dir_desig1','monitor-designation2','monitor-designation3','monitor-designation4','monitor-other_desig2','monitor-other_desig3','monitor-other_desig4'].concat(Object.keys(OBSL||{})).forEach(k=>{const b=k.slice(k.indexOf('-')+1);if(b&&b!==k)BARE[b]=k});
 let bareHit=0;const mkHdr=()=>{const first={};return (h,i)=>{h=String(h).trim();if(!(h in first))first[h]=i;else if(String(first[h])!==String(i))return h+'__dup'+i;if(BARE[h]){bareHit++;return BARE[h]}return h}};/* idempotent: PapaParse 5.4.1 calls transformHeader twice per column, so duplicates are told apart by column index, not by call count */
 const KEEP=[].concat(...Object.values(AL)),KS=new Set(KEEP),prune=x=>{const o={},e={};for(const k in x){let v=x[k];if(v===undefined||v===null||v===''||/__dup\d+$/.test(k))continue;if(v instanceof Date)v=new Date(v.getTime()-v.getTimezoneOffset()*6e4).toISOString().replace('T',' ').slice(0,19);if(typeof v==='string'&&v.length>500)v=v.slice(0,500);e[k]=v;if(KS.has(k))o[k]=x[k]}
   let j=JSON.stringify(e);if(j.length>45000){for(const k in e)if(typeof e[k]==='string')e[k]=e[k].slice(0,100);j=JSON.stringify(e).slice(0,45000)}o.__x=j;return o};
 const pick=(r,ks)=>{for(const k of ks){const v=r[k];if(v!==undefined&&v!==null&&v!=='')return v}return ''};
 /* ── Designation rebuild: form code (designation1) + the free text typed when "other" was chosen (other_desig1) ── */
-const DZ_FIX={mphs:'MPHS',sector_mo:'Sector MO',PHEO:'PHEO',BPHO:'BPHO',STS:'STS',STLS:'STLS',UDM:'UDM',CPM:'CPM',CDM:'CDM',CAM:'CAM',DMET:'DMET',AMNCD:'AMNCD',ADMPHO:'ADMPHO',CDMPHO:'CDMPHO',RVCCM:'RVCCM',MD_NHM:'MD NHM',Spl_secy_ph:'Special Secretary (Public Health)',
- APMUH:'APM UH',APMUHCity:'APM UH',ANMUH:'ANM UH',ANM_MHU:'ANM MHU',ANM_RBSK:'ANM RBSK',BPHO_med_sup:'BPHO',
+const DZ_FIX={mphs:'MPHS',sector_mo:'Sector MO',PHEO:'PHEO',BPHO:'BPHO or Medical Superintendent',STS:'STS',STLS:'STLS',UDM:'UDM',CPM:'CPM',CDM:'CDM',CAM:'CAM',DMET:'DMET',AMNCD:'AMNCD',ADMPHO:'ADMPHO',CDMPHO:'CDMPHO',RVCCM:'RVCCM',MD_NHM:'MD NHM',Spl_secy_ph:'Special Secretary (Public Health)',
+ APMUH:'APM UH',APMUHCity:'APM UH',ANMUH:'ANM UH',ANM_MHU:'ANM MHU',ANM_RBSK:'ANM RBSK',BPHO_med_sup:'BPHO or Medical Superintendent',
  MO_AYUSH:'MO AYUSH',Medical_Officers_AYUSH:'MO AYUSH',MO_AYUSH_MHU:'MO AYUSH (MHU)',Medical_OfficerAYUSH_MHU:'MO AYUSH (MHU)',MO_AYUSH_RBSK:'MO AYUSH (RBSK)',Medical_Officers_AYUSH_RBSK:'MO AYUSH (RBSK)',
  Block_Account_Manager:'Block Accounts Manager',Block_Accounts_Manager:'Block Accounts Manager',Assistant_Engineer:'Asst Engineer',Asst_Engineer:'Asst Engineer',Assistant_Manager:'Asst Manager',
  Asst_ManagerLA_IS:'Asst Manager (LA & IS)',Asst_ManagerQA:'Asst Manager (QA)',Asst_Manager_CP:'Asst Manager (CP)',Asst_Manager_RBSKRKSK:'Asst Manager (RBSK/RKSK)',Asst_Manager_IEC_BCC_Training:'Asst Manager (IEC/BCC & Training)',
@@ -658,7 +661,7 @@ const dzCode=c=>{c=String(c||'').trim();if(!c||/^(other|na)$/i.test(c))return ''
 /* free text → standard designation, first match wins; the text is reduced to upper-case letters/digits first */
 const DZ_RULES=[[/^(IC)?(CHO|COMMUNITYHEALTHOFFICER|CHOIC)/,'CHO'],[/MPHSF|MPHSFEMALE|LADYSUPERVISOR|LADYHEALTHSUPERVISOR/,'MPHS (F)'],[/MPHS|MULTIPURPOSEHEALTHSUPERVISOR|^SUPERVISORMALE/,'MPHS'],[/^LHV|LADYHEALTHVISITOR/,'LHV'],
  [/MPHWF|MPHWFEMALE|^HWF|^FHW|MPHWF/,'MPHW (F)'],[/MPHWM|MPHWMALE|MPHWML|^MHW|^HWM/,'MPHW (M)'],[/^MPHW|MULTIPURPOSEHEALTHWORKER/,'MPHW'],
- [/PHEO|PUBLICHEALTHEXTENSIONOFFICER/,'PHEO'],[/^STLS|SENIORTBLEPROSYSUPERVISOR/,'STLS'],[/^STS/,'STS'],[/SUPERI?N?TENDENT/,'Superintendent'],[/APMUH|^APM(UH|$|\b)/,'APM UH'],
+ [/PHEO|PUBLICHEALTHEXTENSIONOFFICER/,'PHEO'],[/^STLS|SENIORTBLEPROSYSUPERVISOR/,'STLS'],[/^STS/,'STS'],[/SUPERI?N?TENDENT/,'BPHO or Medical Superintendent'],[/APMUH|^APM(UH|$|\b)/,'APM UH'],
  [/PHARMACYOFFICER|^PHARMACIST/,'Pharmacy Officer'],[/^BNLW/,'BNLW'],[/AYUSH/,'MO AYUSH'],[/^SECTORMEDICALOFFICER|^SECTORMO|^SECTORMEDICAL/,'Sector MO'],[/^(MEDICALOFFICER|MOIC|MO$|DOCTOR|MOINCHARGE)/,'Medical Officer (MBBS)'],
  [/^ADPHO|^ADUPHO|^ADPHCO|^ADMPHO/,'ADPHO'],[/^DPHO|^DPHCO|^DISTPUBLICHEALTHOFFICER|DISTRICTPUBLICHEALTHOFFICER/,'DPHO'],[/^(JRHOSPITALMANAGER|JHM|JUNIORHOSPITALMANAGER)/,'Jr Hospital Manager (SDH)'],[/^PUBLICHEALTHMANAGER/,'Public Health Manager (UH)'],[/^(IC)?SUPERVISOR|^HEALTHSUPERVISOR/,'Supervisor'],[/NUTRITIONIST/,'Nutritionist'],[/^ASHA/,'ASHA'],[/^ANM|AUXILIARYNURSE/,'ANM'],[/^MRA/,'MRA'],[/^(AWW|ANGANWADI)/,'AWW'],[/^(BPHO|BLOCKPUBLICHEALTH)/,'BPHO'],[/^BPM|BLOCKPROGRAMMEMANAGER/,'Block Programme Manager'],[/^BDM|BLOCKDATAMANAGER/,'Block Data Manager'],[/^CDPO/,'CDPO']];
 const dzFree=t=>{const k=String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!k||/^(NA|NO|OK|NIL|NONE|OTHER|OTHERS|X)$/.test(k))return '';for(const[re,l]of DZ_RULES)if(re.test(k))return l;return ''};
@@ -668,8 +671,8 @@ function parseRecs(recs){const T=[];let skip=0;
   for(const r of recs){let d=pick(r,AL.date);d=d instanceof Date?new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10):String(d).slice(0,10);
    if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){skip++;continue}
    const s=k=>String(pick(r,AL[k])).trim(),la=parseFloat(pick(r,AL.lat)),lo=parseFloat(pick(r,AL.lon)),ok=la>=17.5&&la<=22.7&&lo>=81&&lo<=87.7;
-   const ti=x=>x.trim().toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()),ld=ti(s('name')||'Unknown'),mem=[...new Set(['n2','n3','n4'].map(k=>ti(s(k))).filter(x=>x&&x!==ld))].join('|');
-   T.push([d,s('d2')||s('d1')||'Unknown',s('blk')||s('b1')||'Unspecified',s('vtype')||'na',s('level')||'na',dzRebuild(s('desig'),s('od')),s('team')||'na',(s('name')||'Unknown').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()),ok?Math.round(la*100):0,ok?Math.round(lo*100):0,r.__x||'',mem])}
+   const ti=x=>x.trim().toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()),ld=ti(s('name')||'Unknown');const seen=new Set([ld]),mp=[];['2','3','4'].forEach(i=>{const nm=ti(s('n'+i));if(!nm||seen.has(nm))return;seen.add(nm);const c=s('g'+i),o=s('o'+i);mp.push([nm,(c||o)?dzRebuild(c,o):''])});const mem=mp.map(x=>x[0]).join('|'),md=mp.map(x=>x[1]).join('|');
+   T.push([d,s('d2')||s('d1')||'Unknown',s('blk')||s('b1')||'Unspecified',s('vtype')||'na',s('level')||'na',dzRebuild(s('desig'),s('od')),s('team')||'na',(s('name')||'Unknown').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()),ok?Math.round(la*100):0,ok?Math.round(lo*100):0,r.__x||'',mem,md])}
   return{T,skip}}
 $('up').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f||!isState())return;staged=null;$('upRep').disabled=$('upApp').disabled=true;$('upP').hidden=false;$('prog').textContent='';$('barI').style.width='0';$('upInfo').textContent='Reading '+f.name+' …';
   const done=recs=>{setTimeout(()=>{const p=parseRecs(recs);if(!p.T.length){$('upInfo').textContent='No usable rows: no visit date column found (expected cdate / visit_detail-cdate holding YYYY-MM-DD).';return}
