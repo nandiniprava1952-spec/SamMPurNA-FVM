@@ -141,6 +141,8 @@ th,td{padding:8px 8px;font-size:12.5px}
 :root[data-theme=light] #lg{background:radial-gradient(circle at 50% 0,#bfe3dc 0,var(--bg) 62%)}:root[data-theme=light] .chips span{background:#fff}
 :root[data-theme=light] .d{background:#e3f1ee}:root[data-theme=light] .d:hover{background:#d3e9e4}
 #thm{display:inline-flex;align-items:center;justify-content:center;padding:6px 9px;cursor:pointer}#thm svg{display:block}#thm .sun,:root[data-theme=light] #thm .moon{display:none}:root[data-theme=light] #thm .sun{display:none}:root[data-theme=light] #thm .moon{display:block}:root[data-theme=dark] #thm .sun{display:block}:root[data-theme=dark] #thm .moon{display:none}
+body.dv #v2,body.dv #v3,body.dv #v5,body.dv #v6{filter:blur(7px);pointer-events:none;user-select:none}
+body.dv :is(#dset,#dcsv,#dxl,#dRep,#bRep,#bRepD,#bRepZ,#rcFind){display:none!important}
 </style></head><body>
 
 <!-- LOGIN / COVER -->
@@ -305,7 +307,7 @@ $('bBlk').onclick=async()=>{if(!confirm('Create a login for every block that doe
   say(all.length+' block logins created.'+err);b.disabled=false};
 
 /* ═════ enter app / role-based UI ═════ */
-function applyRole(){const u=S.user,st=isState();$('entry').hidden=!['block','dvisit'].includes(u.role);
+function applyRole(){const u=S.user,st=isState();document.body.classList.toggle('dv',u.role==='dvisit');$('entry').hidden=!['block','dvisit'].includes(u.role);
   $('who').innerHTML=esc(u.name||u.username)+' · <b>'+(st?'State':u.role==='dvisit'?'District visit · '+esc(u.district):u.role==='block'?'Block · '+esc(u.block)+', '+esc(u.district):'District · '+esc(u.district))+'</b>';
   $('tAdmin').hidden=!st;$('bRepD').hidden=!st;$('bRepZ').hidden=!st;$('distWrap').hidden=!st;$('upW').hidden=!st;$('up').disabled=!st;$('phW').hidden=!st;$('phF').disabled=!st;if(!st){$('upP').hidden=true;$('phP').hidden=true;staged=null}
   $('tMx').textContent=st?'District / Block Matrix':'Block Matrix';
