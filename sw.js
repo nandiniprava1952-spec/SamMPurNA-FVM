@@ -1,6 +1,6 @@
 /* SamMPurna FVM service worker — app shell offline. Bump VERSION on every release. */
-const VERSION = 'smp-fvm-v80';
-const SHELL = ['./', './index.html', './meetings.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
+const VERSION = 'smp-fvm-v82';
+const SHELL = ['./', './index.html', './meetings.html', './form.html', './forms.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 const LIBS = [
   'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
@@ -47,7 +47,7 @@ self.addEventListener('fetch', e => {
     return;                                                       // everything else cross-origin: untouched (never cache data)
   }
   if (req.mode === 'navigate') {                                  // pages: network first so releases arrive, cache when offline
-    e.respondWith(fetch(req).then(r => { const cp = r.clone(); caches.open(VERSION).then(c => c.put(url.pathname.endsWith('/meetings.html') ? './meetings.html' : './index.html', cp)); return r; })
+    e.respondWith(fetch(req).then(r => { const cp = r.clone(); caches.open(VERSION).then(c => c.put(url.pathname.endsWith('/form.html') ? './form.html' : url.pathname.endsWith('/meetings.html') ? './meetings.html' : './index.html', cp)); return r; })
       .catch(() => caches.match(url.pathname.endsWith('/meetings.html') ? './meetings.html' : './index.html').then(r => r || caches.match('./'))));
     return;
   }

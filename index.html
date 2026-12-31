@@ -174,6 +174,7 @@ th,td{padding:8px 8px;font-size:12.5px}
   <span class="net" id="netW"><i></i><b id="netT">Online</b></span><span class="pill" id="pill"><i></i><span id="src">—</span></span><span id="who"></span>
   <button class="hb" id="qrB2" title="QR code / share link" aria-label="QR code and share link"><svg class="qri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7.5 7.5L12 3l4.5 4.5M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button><button class="hb" id="inst" hidden>⬇ Install</button><button class="hb" id="thm" type="button" title="Switch light / dark" aria-label="Switch light or dark theme"><svg class="moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg><svg class="sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button><button class="hb" id="syn">⟳ Sync</button><button class="hb" id="out" title="Sign out" aria-label="Sign out"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
   <div class="switcher" id="tabs"><button class="active" data-v="v1">Overview</button><button data-v="v2" id="tMx">District / Block Matrix</button><button data-v="v3">Monitors</button><button data-v="v4" id="tAdmin" hidden>Admin</button><button data-v="v6" id="tRec">Records</button><button data-v="v5" id="tSum">Summary</button></div></header>
+<a id="entry" hidden href="form.html?f=fvm" style="display:block;margin:10px 14px;padding:13px;border-radius:8px;background:#2196f3;color:#fff;font-weight:700;text-align:center;text-decoration:none">Fill field visit form</a>
 <div class="f" id="fbar"><span id="vw" style="align-self:center;width:100%"></span><button type="button" id="ftog">⚙ Filters ▾</button>
 <label>Visit date from<input type="date" id="from"></label><label>Visit date to<input type="date" id="to"></label>
 <label id="distWrap">District<select id="dist"></select></label><label>Block<select id="bk"></select></label><label>Visit type<select id="vt"></select></label>
@@ -210,12 +211,12 @@ th,td{padding:8px 8px;font-size:12.5px}
 <div class="c" id="phP" hidden style="margin:10px 0 0"><h2 style="margin-top:0">Upload photos</h2><span id="phInfo" class="mut"></span>
   <div class="bar"><i id="phBar"></i></div><div class="row"><button class="btn" id="phX">Close</button></div></div>
 </div>
-  <div class="c"><h2>Users</h2><div class="w" style="max-height:260px"><table id="ut"></table></div>
+  <div class="c"><h2>Users</h2><p><button type="button" id="bBlk">Create block logins and download passwords</button> <span id="blkMsg" class="mut"></span></p><div class="w" style="max-height:260px"><table id="ut"></table></div>
     <div id="uForm" hidden><h2 id="uFT" style="margin-top:14px">Edit user</h2>
     <div class="fm">
       <label>Username<input id="uU" autocapitalize="none"></label><label>Full name<input id="uN"></label>
-      <label>Role<select id="uR"><option value="district">District</option><option value="state">State</option></select></label>
-      <label id="uDW">District<input id="uD" list="dl"></label><datalist id="dl"></datalist>
+      <label>Role<select id="uR"><option value="district">District</option><option value="block">Block</option><option value="state">State</option></select></label>
+      <label id="uDW">District<input id="uD" list="dl"></label><label id="uBW">Block<input id="uB"></label><datalist id="dl"></datalist>
       <label>Password <span id="uPh">(min 8)</span><input id="uP" type="text" autocomplete="off"></label>
       <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="uA" checked style="min-height:auto">Active</label>
       <button class="btn p" id="uS">Save user</button><button class="btn" id="uC">Close</button></div>
@@ -295,9 +296,17 @@ async function logout(){localStorage.removeItem('smp_s');S=null;L=EMPTY();R=[];v
   $('app').hidden=true;$('lg').hidden=false;$('pw').hidden=true}
 $('out').onclick=()=>logout();
 
+$('bBlk').onclick=async()=>{if(!confirm('Create a login for every block that does not have one? The passwords are downloaded once, so keep the file safe.'))return;
+  const b=$('bBlk'),all=[],say=t=>$('blkMsg').textContent=t;let err='';b.disabled=true;
+  try{let j;do{j=await api('bulk_blocks',{limit:8});all.push(...j.created);say(all.length+' created, '+j.remaining+' left…')}while(j.remaining&&j.created.length)}catch(e){err=' Stopped: '+e.message+'. Press again for the rest.'}
+  if(all.length){const c=v=>'"'+String(v).replace(/"/g,'""')+'"',a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob(['\ufeff'+[['District','Block','Username','Password'],...all.map(x=>[x.district,x.block,x.username,x.password])].map(r=>r.map(c).join(',')).join('\n')],{type:'text/csv'}));
+    a.download='block_logins_'+Date.now()+'.csv';a.click()}
+  say(all.length+' block logins created.'+err);b.disabled=false};
+
 /* ═════ enter app / role-based UI ═════ */
-function applyRole(){const u=S.user,st=isState();
-  $('who').innerHTML=esc(u.name||u.username)+' · <b>'+(st?'State':'District · '+esc(u.district))+'</b>';
+function applyRole(){const u=S.user,st=isState();$('entry').hidden=u.role!=='block';
+  $('who').innerHTML=esc(u.name||u.username)+' · <b>'+(st?'State':u.role==='block'?'Block · '+esc(u.block)+', '+esc(u.district):'District · '+esc(u.district))+'</b>';
   $('tAdmin').hidden=!st;$('bRepD').hidden=!st;$('bRepZ').hidden=!st;$('distWrap').hidden=!st;$('upW').hidden=!st;$('up').disabled=!st;$('phW').hidden=!st;$('phF').disabled=!st;if(!st){$('upP').hidden=true;$('phP').hidden=true;staged=null}
   $('tMx').textContent=st?'District / Block Matrix':'Block Matrix';
   document.querySelectorAll('#tabs button').forEach((b,i)=>b.classList.toggle('active',i===0));
@@ -749,9 +758,9 @@ async function loadUsers(){try{const j=await api('users');if(!Array.isArray(j.us
    return `<tr><td>${esc(u.username)}</td><td>${esc(u.name)}</td><td>${esc(u.role)}</td><td>${esc(u.district)}</td><td>${u.active?'✔':'✖'}</td><td>${u.lastLogin?new Date(u.lastLogin).toLocaleDateString():'—'}</td><td>${u.role==='district'?`<button class="btn" data-t="${i}">Blocks ▸</button>`:''}</td></tr>`+
    (u.role==='district'?`<tr id="bk${i}" hidden><td colspan="7"><div class="mut" style="margin-bottom:4px">Blocks sign in through this district account (${u.lastLogin?'last login '+new Date(u.lastLogin).toLocaleDateString():'never signed in'}). Block activity from visit data:</div>${bk.length?bk.map(b=>`<div>${esc(b)} — ${bm[b].n.toLocaleString()} visits · last ${esc(bm[b].l||'—')}</div>`).join(''):'<div class="mut">No visit data for this district yet.</div>'}</td></tr>`:'');}).join('');
   $('ut').querySelectorAll('button[data-t]').forEach(b=>b.onclick=()=>{const r=$('bk'+b.dataset.t);r.hidden=!r.hidden;b.textContent=r.hidden?'Blocks ▸':'Blocks ▾'})}catch(e){$('ut').innerHTML='<tr><td>'+esc(e.message)+'</td></tr>'}}
-function editUser(u){$('uForm').hidden=!u;if(u)setTimeout(()=>$('uForm').scrollIntoView({behavior:'smooth',block:'nearest'}),0);$('uFT').textContent=u?'Edit user — '+u.username:'Add user';$('uU').value=u?u.username:'';$('uU').readOnly=!!u;$('uN').value=u?u.name:'';$('uR').value=u?u.role:'district';$('uD').value=u?u.district:'';$('uP').value='';$('uA').checked=u?u.active:true;$('uPh').textContent=u?'(leave blank to keep)':'(min 8)';roleUI()}
-function roleUI(){$('uDW').hidden=$('uR').value!=='district'}$('uR').onchange=roleUI;$('uC').onclick=()=>editUser(null);editUser(null);
-$('uS').onclick=async()=>{try{await api('user_save',{username:$('uU').value.trim(),name:$('uN').value,role:$('uR').value,district:$('uD').value,password:$('uP').value,active:$('uA').checked});toast('User saved');editUser(null);loadUsers()}catch(e){toast(e.message)}};
+function editUser(u){$('uForm').hidden=!u;if(u)setTimeout(()=>$('uForm').scrollIntoView({behavior:'smooth',block:'nearest'}),0);$('uFT').textContent=u?'Edit user — '+u.username:'Add user';$('uU').value=u?u.username:'';$('uU').readOnly=!!u;$('uN').value=u?u.name:'';$('uR').value=u?u.role:'district';$('uD').value=u?u.district:'';$('uB').value=u&&u.block||'';$('uP').value='';$('uA').checked=u?u.active:true;$('uPh').textContent=u?'(leave blank to keep)':'(min 8)';roleUI()}
+function roleUI(){$('uDW').hidden=$('uR').value==='state';$('uBW').hidden=$('uR').value!=='block'}$('uR').onchange=roleUI;$('uC').onclick=()=>editUser(null);editUser(null);
+$('uS').onclick=async()=>{try{await api('user_save',{username:$('uU').value.trim(),name:$('uN').value,role:$('uR').value,district:$('uD').value,block:$('uB').value,password:$('uP').value,active:$('uA').checked});toast('User saved');editUser(null);loadUsers()}catch(e){toast(e.message)}};
 
 /* ═════ change password ═════ */
 let pwForced=false;
