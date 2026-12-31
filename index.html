@@ -215,7 +215,7 @@ th,td{padding:8px 8px;font-size:12.5px}
     <div id="uForm" hidden><h2 id="uFT" style="margin-top:14px">Edit user</h2>
     <div class="fm">
       <label>Username<input id="uU" autocapitalize="none"></label><label>Full name<input id="uN"></label>
-      <label>Role<select id="uR"><option value="district">District</option><option value="block">Block</option><option value="state">State</option></select></label>
+      <label>Role<select id="uR"><option value="district">District</option><option value="block">Block</option><option value="dvisit">District visit</option><option value="state">State</option></select></label>
       <label id="uDW">District<input id="uD" list="dl"></label><label id="uBW">Block<input id="uB"></label><datalist id="dl"></datalist>
       <label>Password <span id="uPh">(min 8)</span><input id="uP" type="text" autocomplete="off"></label>
       <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="uA" checked style="min-height:auto">Active</label>
@@ -286,7 +286,7 @@ async function apiRetry(action,extra,note){const wait=[0,4000,12000,30000];let l
 /* ═════ login / logout ═════ */
 (function(){const s=$('lu'),w=$('luoW'),tg=()=>{w.style.display=s.value==='__other'?'grid':'none'};try{const v=localStorage.getItem('smp_lu');if(v&&[...s.options].some(o=>o.value===v))s.value=v}catch(e){}tg();s.addEventListener('change',()=>{tg();try{localStorage.setItem('smp_lu',s.value)}catch(e){}})})();
 $('lgForm').onsubmit=async e=>{e.preventDefault();$('lgErr').textContent='';$('lgBtn').disabled=true;$('lgBtn').textContent='Signing in…';
-  try{const j=await api('login',{u:($('lu').value==='__blk'?$('lbB').value:$('lu').value==='__other'?$('luo').value:$('lu').value).trim(),p:$('lp').value});S={token:j.token,user:j.user};localStorage.setItem('smp_s',JSON.stringify(S));$('lp').value='';await enter()}
+  try{const j=await api('login',{u:($('lu').value==='__dv'?$('ldv').value:$('lu').value==='__blk'?$('lbB').value:$('lu').value==='__other'?$('luo').value:$('lu').value).trim(),p:$('lp').value});S={token:j.token,user:j.user};localStorage.setItem('smp_s',JSON.stringify(S));$('lp').value='';await enter()}
   catch(x){$('lgErr').textContent=netErr(x)?(navigator.onLine?'Cannot reach the server. Check that the Apps Script deployment access is set to Anyone, and that API_URL is the /exec URL.':'No connection. You need internet for the first sign-in.'):x.message}
   $('lgBtn').disabled=false;$('lgBtn').textContent='Sign in'};
 function wipeUI(){Object.keys(PHC).forEach(k=>delete PHC[k]);$('phV').hidden=true;$('phP').hidden=true;$('rd').hidden=true;if($('rp'))$('rp').hidden=true;['kpi','mx','mt','ut','cloudInfo','upInfo','prog','vw','who','dist','bk','vt','lv','ds','tm'].forEach(i=>{$(i).innerHTML=''});
@@ -305,8 +305,8 @@ $('bBlk').onclick=async()=>{if(!confirm('Create a login for every block that doe
   say(all.length+' block logins created.'+err);b.disabled=false};
 
 /* ═════ enter app / role-based UI ═════ */
-function applyRole(){const u=S.user,st=isState();$('entry').hidden=u.role!=='block';
-  $('who').innerHTML=esc(u.name||u.username)+' · <b>'+(st?'State':u.role==='block'?'Block · '+esc(u.block)+', '+esc(u.district):'District · '+esc(u.district))+'</b>';
+function applyRole(){const u=S.user,st=isState();$('entry').hidden=!['block','dvisit'].includes(u.role);
+  $('who').innerHTML=esc(u.name||u.username)+' · <b>'+(st?'State':u.role==='dvisit'?'District visit · '+esc(u.district):u.role==='block'?'Block · '+esc(u.block)+', '+esc(u.district):'District · '+esc(u.district))+'</b>';
   $('tAdmin').hidden=!st;$('bRepD').hidden=!st;$('bRepZ').hidden=!st;$('distWrap').hidden=!st;$('upW').hidden=!st;$('up').disabled=!st;$('phW').hidden=!st;$('phF').disabled=!st;if(!st){$('upP').hidden=true;$('phP').hidden=true;staged=null}
   $('tMx').textContent=st?'District / Block Matrix':'Block Matrix';
   document.querySelectorAll('#tabs button').forEach((b,i)=>b.classList.toggle('active',i===0));
@@ -839,5 +839,11 @@ try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}
   const show=()=>{const on=u.value==='__blk';dw.hidden=bw.hidden=!on;d.required=b.required=on};
   d.onchange=fill;u.addEventListener('change',show);b.onchange=()=>{try{localStorage.setItem('smp_blk',b.value)}catch(e){}};
   fill();try{const v=localStorage.getItem('smp_blk'),i=G.findIndex(g=>[...g.children].some(o=>o.value===v));if(i>=0&&localStorage.getItem('smp_lu')==='__blk'){u.value='__blk';u.dispatchEvent(new Event('change'));d.value=i;fill();b.value=v}}catch(e){}show()})();
+</script>
+<script>
+(function(){const u=document.getElementById('lu'),l=document.createElement('label');l.textContent='District';const d=document.createElement('select');d.id='ldv';l.append(d);u.closest('label').after(l);
+  d.add(new Option('Select district',''));[["Anugul", "visit.anugul"], ["Balasore", "visit.balasore"], ["Baragarh", "visit.baragarh"], ["Bhadrak", "visit.bhadrak"], ["Bolangir", "visit.bolangir"], ["Boudh", "visit.boudh"], ["Cuttack", "visit.cuttack"], ["Deogarh", "visit.deogarh"], ["Dhenkanal", "visit.dhenkanal"], ["Gajapati", "visit.gajapati"], ["Ganjam", "visit.ganjam"], ["Jagatsinghpur", "visit.jagatsinghpur"], ["Jajpur", "visit.jajpur"], ["Jharsuguda", "visit.jharsuguda"], ["Kalahandi", "visit.kalahandi"], ["Kandhamal", "visit.kandhamal"], ["Kendrapara", "visit.kendrapara"], ["Keonjhar", "visit.keonjhar"], ["Khurda", "visit.khurda"], ["Koraput", "visit.koraput"], ["Malkangiri", "visit.malkangiri"], ["Mayurbhanj", "visit.mayurbhanj"], ["Nabarangapur", "visit.nabarangapur"], ["Nayagarh", "visit.nayagarh"], ["Nuapada", "visit.nuapada"], ["Puri", "visit.puri"], ["Rayagada", "visit.rayagada"], ["Sambalpur", "visit.sambalpur"], ["Subarnapur", "visit.subarnapur"], ["Sundergarh", "visit.sundergarh"]].forEach(x=>d.add(new Option(x[0],x[1])));u.add(new Option('District visit login…','__dv'),u.querySelector('[value="__other"]'));
+  const show=()=>{l.hidden=u.value!=='__dv';d.required=!l.hidden};u.addEventListener('change',show);d.onchange=()=>{try{localStorage.setItem('smp_dv',d.value)}catch(e){}};
+  try{if(localStorage.getItem('smp_lu')==='__dv'){u.value='__dv';u.dispatchEvent(new Event('change'));d.value=localStorage.getItem('smp_dv')||''}}catch(e){}show()})();
 </script>
 </body></html>
