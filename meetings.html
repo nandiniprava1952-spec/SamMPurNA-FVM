@@ -28,7 +28,7 @@ header{position:relative;padding-right:64px!important}header #thm{position:absol
 <section id="s0"><div class="k" id="kpi"></div><h2>Reports by district</h2><div class="w" id="c1"></div><h2>Reports by month</h2><div class="w" id="c2"></div></section>
 <section id="s1"><h2>Meeting Tracking Matrix — District / Block / Sector</h2><p>Tap a district to see its blocks, and a block to see its sectors. Counts follow the filters above; 0 means not reported.</p><div class="w tm" id="tm"></div><div id="nr1"></div><h2>Indicator compliance</h2><div class="w" id="mx"></div><h2>Average attendance</h2><div class="w" id="at"></div></section>
 <section id="s2"><div class="w" id="mt"></div></section>
-<section id="s3"><p id="cnt"></p><p>Upload ODK export (CSV/XLSX): <input type="file" id="up" accept=".csv,.xlsx"> <select id="mode"><option value="">Add new reports (skip duplicates)</option><option value="1">Replace all meeting data</option></select></p><p>Logins are shared with Field Visit Monitoring. Manage users in <a href="./">its Admin tab</a>.</p></section>
+<section id="s3"><p id="ci"></p><p id="cnt"></p><p>Upload ODK export (CSV/XLSX): <input type="file" id="up" accept=".csv,.xlsx"> <select id="mode"><option value="">Add new reports (skip duplicates)</option><option value="1">Replace all meeting data</option></select></p><p>Logins are shared with Field Visit Monitoring. Manage users in <a href="./">its Admin tab</a>.</p></section>
 <section id="s4"><input id="q" placeholder="Search records"> <button id="pv">‹ Prev</button> <span id="pg"></span> <button id="nx">Next ›</button><div class="w" id="rc"></div></section>
 <section id="s5"><div class="w" id="sm"></div><div id="nr2"></div></section></main><dialog id="dlg"></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -235,7 +235,7 @@ $('nav').innerHTML=TABS.map(t=>'<button>'+t+'</button>').join('');[...$('nav').c
 document.querySelectorAll('select:not(#set):not(#mode),#from,#to').forEach(e=>e.onchange=render);
 $('clr').onclick=()=>{$('from').value=$('to').value='';FIL.forEach((f,i)=>$('x'+i).value='');render()};
 async function api(action,extra){const j=await(await fetch(URL_,{method:'POST',body:JSON.stringify({action,token:S.token,...extra})})).json();if(!j.ok)throw Error(j.error||'Request failed');return j}
-async function load(){const j=await api('mtg_data');A=j.rows.map(r=>({...r,designation:desigOnly(r.designation),location:locName(r)}));
+async function load(){const j=await api('mtg_data');$('ci').textContent=isState()?`Cloud sheet holds ${j.rows.length.toLocaleString()} meetings · last updated ${j.at?new Date(j.at).toLocaleString():'—'}`:'';A=j.rows.map(r=>({...r,designation:desigOnly(r.designation),location:locName(r)}));
 api('data').then(d=>{VB=d.R.map(x=>[d.L.dist[x[1]],d.L.blk[x[9]]]);vbOK=true;render()}).catch(()=>{});$('msg').textContent=A.length?'':'No meeting reports yet.';render()}
 $('up').onchange=async e=>{try{const file=e.target.files[0],wb=file.name.endsWith('.csv')?XLSX.read(await file.text(),{type:'string',raw:true}):XLSX.read(await file.arrayBuffer());
 const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{raw:false,dateNF:'yyyy-mm-dd',defval:''}).map(x=>{const o={};for(const k in x){const s=k.split(/[-\/:]/).pop();if(F.includes(s)&&x[k]!=='')o[s]=String(x[k]).trim();if(s==='instanceID'||s==='KEY')o.id=x[k]}o.id=o.id||JSON.stringify(o);return o}).filter(o=>LI[o.report_level]>=0);
