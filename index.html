@@ -94,12 +94,19 @@ header h1{flex:1 1 100%;font-size:14px;margin:0}.hb{min-height:38px;padding:6px 
 .switcher{position:fixed;left:0;right:0;bottom:0;z-index:15;width:auto;background:var(--bg);border-top:2px solid var(--accent);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));gap:6px;scrollbar-width:none;scroll-snap-type:x proximity}
 .switcher::-webkit-scrollbar{display:none}
 .switcher button{flex:0 0 auto;min-width:88px;min-height:44px;padding:6px 12px;font-size:12px;scroll-snap-align:center}
+.dsw{display:flex;flex-direction:column;font-size:11px;color:var(--muted);gap:3px;position:relative}
+.f .dsw>button{text-align:left;min-width:170px;max-width:280px;color:var(--text)}
+#dsp{position:absolute;top:100%;left:0;z-index:20;width:min(340px,90vw);background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:6px;font-size:13px;color:var(--text)}
+#dsp[hidden]{display:none}#dsq{width:100%;box-sizing:border-box}
+#dsl{max-height:50vh;overflow:auto}#dsl summary{cursor:pointer;padding:10px 6px;font-weight:600}
+.f #dsl button{display:block;width:100%;text-align:left;border:0;color:var(--text)}.f #dsl button.on{color:var(--accent);font-weight:700}
+.pw{display:flex;gap:4px}.pw input{flex:1;min-width:0}.pw .eye{background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:8px;min-width:44px;cursor:pointer}
 /* filters collapse behind one button */
 .f{padding:10px 12px;gap:8px;position:sticky;top:0;z-index:4;background:var(--bg)}
 #vw{width:auto!important;flex:1;font-size:12px}
 .f #ftog{display:inline-flex;align-items:center;color:var(--accent)}
 .f:not(.open)>:not(#vw):not(#ftog){display:none}
-.f.open>label{flex:1 1 calc(50% - 8px)}.f.open>label input,.f.open>label select{width:100%}.f.open>button{flex:1 1 calc(33% - 8px)}
+.f.open>label{flex:1 1 calc(50% - 8px)}.f.open>label input,.f.open>label select{width:100%}.f.open>button{flex:1 1 calc(33% - 8px)}.f.open>.dsw{flex:1 1 100%}.f.open .dsw>button{max-width:none;width:100%}.f.open #dsp{position:static;width:auto}
 .v{padding:12px 10px;gap:10px}
 .k{grid-template-columns:repeat(2,1fr);gap:8px}.k .c b{font-size:22px}
 .ch{height:210px}canvas#map{height:280px}
@@ -180,7 +187,7 @@ body.dv :is(#dset,#dcsv,#dxl,#dRep,#bRep,#bRepD,#bRepZ,#rcFind){display:none!imp
 <div class="f" id="fbar"><span id="vw" style="align-self:center;width:100%"></span><button type="button" id="ftog">⚙ Filters ▾</button>
 <label>Visit date from<input type="date" id="from"></label><label>Visit date to<input type="date" id="to"></label>
 <label id="distWrap">District<select id="dist"></select></label><label>Block<select id="bk"></select></label><label>Visit type<select id="vt"></select></label>
-<label>Level<select id="lv"></select></label><label>Find designation<input id="dsq" type="search" placeholder="Type to search" autocomplete="off"></label><label>Designation<select id="ds"></select></label><label>Team<select id="tm"></select></label><button id="rs">Reset</button>
+<label>Level<select id="lv"></select></label><div class="dsw">Designation<button type="button" id="dsb" aria-expanded="false">All designations</button><div id="dsp" hidden><input id="dsq" type="search" placeholder="Type to search" autocomplete="off" aria-label="Find designation"><div id="dsl"></div></div><select id="ds" hidden></select></div><label>Team<select id="tm"></select></label><button id="rs">Reset</button>
 <label>Export<select id="dset"><option value="visits">Filtered visits</option><option value="matrix">Block matrix</option><option value="monitors">Monitors</option></select></label><button id="dcsv">⬇ CSV</button><button id="dxl">⬇ XLSX</button><button id="dRep" title="District-wise report: visited / not visited block names, visits, and expected visits (10 per designation) (XLSX)">⬇ District report</button><button id="bRep" title="Block-wise report: minimum visits (10 per month) vs visits done, for every block in each district (XLSX)">⬇ Block report</button><button id="bRepD" hidden title="Same block report, with a separate sheet for every district (XLSX)">⬇ Block report by district</button><button id="bRepZ" hidden title="One separate XLSX file for every district, delivered together as a single ZIP (State login only)">⬇ Block reports ZIP (file per district)</button></div>
 
 
@@ -370,7 +377,21 @@ function dsFill(){const s=$('ds'),prev=s.value,lv=$('lv').value,level=lv===''?''
   let html='<option value="">All designations</option>';
   for(const g of groups.concat({title:'Other recorded designations',items:extra})){const a=g.items.filter(x=>!q||String(x[1]).toLowerCase().includes(q)||String(x[0])===prev);
     if(a.length)html+=`<optgroup label="${esc(g.title)}">`+a.map(([i,t])=>`<option value="${i}">${esc(t)}</option>`).join('')+'</optgroup>'}
-  s.innerHTML=html;s.value=prev;if(s.selectedIndex<0)s.value=''}
+  s.innerHTML=html;s.value=prev;if(s.selectedIndex<0)s.value='';dsPaint()}
+/* collapsible picker drawn from the hidden select; level groups start closed */
+function dsPaint(){const s=$('ds'),q=$('dsq').value.trim(),open=new Set([...$('dsl').querySelectorAll('details[open]')].map(d=>d.dataset.g));
+  $('dsb').textContent=(s.value===''?'All designations':s.selectedOptions[0].text)+' ▾';
+  const btn=o=>`<button type="button" data-v="${o.value}"${o.value===s.value?' class="on"':''}>${esc(o.text)}</button>`;
+  $('dsl').innerHTML=(q?'':'<button type="button" data-v="">All designations</button>')+[...s.querySelectorAll('optgroup')].map(g=>`<details data-g="${esc(g.label)}"${q||open.has(g.label)?' open':''}><summary>${esc(g.label)} (${g.children.length})</summary>${[...g.children].map(btn).join('')}</details>`).join('')}
+function dsShow(on){$('dsp').hidden=!on;$('dsb').setAttribute('aria-expanded',on);if(!on&&$('dsq').value){$('dsq').value='';dsFill()}}
+$('dsb').onclick=()=>{const on=$('dsp').hidden;if(on)$('dsl').querySelectorAll('details').forEach(d=>d.open=false);dsShow(on)};
+$('dsl').onclick=e=>{const b=e.target.closest('button[data-v]');if(!b)return;$('ds').value=b.dataset.v;dsShow(false);dsPaint();$('ds').onchange()};
+document.addEventListener('click',e=>{if(!e.target.closest('.dsw'))dsShow(false)});
+/* eye button on every password box */
+document.querySelectorAll('input[type=password]').forEach(i=>{const w=document.createElement('span'),b=document.createElement('button');w.className='pw';i.before(w);b.type='button';b.className='eye';
+  const set=show=>{i.type=show?'text':'password';b.textContent=show?'🙈':'👁';b.setAttribute('aria-label',show?'Hide password':'Show password');b.title=b.getAttribute('aria-label')};
+  w.append(i,b);set(false);b.onclick=()=>set(i.type==='password');
+  if(i.form){i.form.addEventListener('submit',()=>set(false));i.form.addEventListener('reset',()=>set(false))}});
 let dates=[],F0='',F1='';
 function setup(){dIdx={};L.desig.forEach((l,i)=>{dIdx[l]=i});fill('dist',L.dist,'All districts');fill('vt',L.vtype,'All types');fill('lv',L.level,'All levels');$('dsq').value='';dsBuild();$('ds').innerHTML='';fill('tm',L.team,'All teams');fillBlk();dsFill();
   dates=L.date.filter(x=>x!=='na');F0=dates[0]||'';F1=dates[dates.length-1]||'';$('from').value=F0;$('to').value=F1}
